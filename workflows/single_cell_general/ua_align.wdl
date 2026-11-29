@@ -64,6 +64,8 @@ workflow UAAlignment {
             output_bam_basename     = base_file_name + ".ua.aln",
             ua_index                = ua_index,
             ref_alt                 = select_first([references]).ref_alt,
+            reference_fasta         = select_first([references]).ref_fasta,
+            reference_fasta_index   = select_first([references]).ref_fasta_index,
             extra_args              = ua_parameters.ua_extra_args,
             use_v_aware_alignment   = ua_parameters.v_aware_alignment_flag,
             is_paired_end           = is_paired_end,

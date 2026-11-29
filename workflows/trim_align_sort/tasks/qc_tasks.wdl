@@ -108,6 +108,7 @@ task CheckContamination {
         File monitoring_log = "monitoring.log"
         File selfSM = "~{output_prefix}.selfSM"
         Float contamination = read_float("contamination.txt")
+        File contamination_txt = "contamination.txt"
         Float contamination_coverage = read_float("coverage.txt")
     }
 }

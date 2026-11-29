@@ -24,11 +24,6 @@ Deep Single Read SNV (DeepSRSNV) pipeline. A convolutional neural network on rea
         <i>String </i> &mdash;
          Pipeline mode (set in the input template): 'full' (train + inference), 'train_only' (training + QC report), 'inference_only' (apply provided model, requires inference_models), or 'data_prep_only' (produce training tensor caches and stop). <br />
 </p>
-<p name="DeepSingleReadSNV.scatter_interval_list">
-        <b>DeepSingleReadSNV.scatter_interval_list</b><br />
-        <i>File </i> &mdash;
-         Interval list defining the genomic regions to scatter snvfind across. Should match the regions in featuremap_params.bed_file. <br />
-</p>
 
 ### Required parameters
 <p name="DeepSingleReadSNV.featuremap_params">
@@ -72,13 +67,6 @@ Deep Single Read SNV (DeepSRSNV) pipeline. A convolutional neural network on rea
          Bcftools filter arguments applied to include-in-inference VCFs before annotation. <br />
 </p>
 
-### Required references
-<p name="DeepSingleReadSNV.annotation_files">
-        <b>DeepSingleReadSNV.annotation_files</b><br />
-        <i>FeaturemapAnnotationFiles </i> &mdash;
-         Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices <br />
-</p>
-
 ### Optional inputs
 <details>
 <summary> Show/Hide </summary>
@@ -117,12 +105,42 @@ Deep Single Read SNV (DeepSRSNV) pipeline. A convolutional neural network on rea
 <p name="DeepSingleReadSNV.reference_genome">
         <b>DeepSingleReadSNV.reference_genome</b><br />
         <i>String </i> &mdash;
-         Genome type selector. The workflow currently supports only hg38. <br />
+         Genome type selector, determines the reference genome and the genome-dependent annotation and interval resources. Supported values: hg38, hg38_nist_v3_with_decoy. <br />
+</p>
+<p name="DeepSingleReadSNV.exclude_from_training_vcf_list">
+        <b>DeepSingleReadSNV.exclude_from_training_vcf_list</b><br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) VCFs whose variants are annotated and excluded from model training, e.g. a matched germline call set. <br />
+</p>
+<p name="DeepSingleReadSNV.exclude_from_training_vcf_index_list">
+        <b>DeepSingleReadSNV.exclude_from_training_vcf_index_list</b><br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) Indices of exclude_from_training_vcf_list, in the same order. <br />
+</p>
+<p name="DeepSingleReadSNV.include_in_inference_vcf_list">
+        <b>DeepSingleReadSNV.include_in_inference_vcf_list</b><br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) VCFs whose variants are annotated and included in inference, e.g. a tumour signature. <br />
+</p>
+<p name="DeepSingleReadSNV.include_in_inference_vcf_index_list">
+        <b>DeepSingleReadSNV.include_in_inference_vcf_index_list</b><br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) Indices of include_in_inference_vcf_list, in the same order. <br />
+</p>
+<p name="DeepSingleReadSNV.pcawg_vcf">
+        <b>DeepSingleReadSNV.pcawg_vcf</b><br />
+        <i>File? </i> &mdash;
+         (Optional) PCAWG somatic mutation VCF used to annotate the featuremap with the PCAWG field. <br />
+</p>
+<p name="DeepSingleReadSNV.pcawg_vcf_index">
+        <b>DeepSingleReadSNV.pcawg_vcf_index</b><br />
+        <i>File? </i> &mdash;
+         (Optional) Index of pcawg_vcf. <br />
 </p>
 <p name="DeepSingleReadSNV.random_sample_trinuc_freq">
         <b>DeepSingleReadSNV.random_sample_trinuc_freq</b><br />
         <i>File? </i> &mdash;
-         (Optional) CSV or TSV file with trinucleotide frequencies for the random sample. <br />
+         (Optional) CSV or TSV file with trinucleotide frequencies for the random sample, used to shape the sampling. Defaults to the reference trinucleotide frequencies of reference_genome. <br />
 </p>
 <p name="DeepSingleReadSNV.inference_models">
         <b>DeepSingleReadSNV.inference_models</b><br />
@@ -183,6 +201,18 @@ Deep Single Read SNV (DeepSRSNV) pipeline. A convolutional neural network on rea
         <b>DeepSingleReadSNV.FeatureMapPrep.FilterIncludeVcf.cpus</b><br />
         <i>Int </i> &mdash;
          Number of cpus to use for this task. Default is 4. <br />
+</p>
+
+### Optional reference files
+<p name="DeepSingleReadSNV.annotation_files">
+        <b>DeepSingleReadSNV.annotation_files</b><br />
+        <i>FeaturemapAnnotationFiles? </i> &mdash;
+         (Optional) Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices. Defaults to the resources of reference_genome; provide this to override the whole set. <br />
+</p>
+<p name="DeepSingleReadSNV.scatter_interval_list">
+        <b>DeepSingleReadSNV.scatter_interval_list</b><br />
+        <i>File? </i> &mdash;
+         (Optional) Interval list defining the genomic regions to scatter snvfind across. Defaults to the scatter interval list of reference_genome. <br />
 </p>
 </details>
 

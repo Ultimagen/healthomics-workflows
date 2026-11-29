@@ -75,11 +75,6 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Array[File] &mdash; Default: []</i><br />
         Input CRAM index for the tumor (in case of matched T/N calling)
 </p>
-<p name="GermlinePipeline.is_paired_end">
-        <b>GermlinePipeline.is_paired_end</b><br />
-        <i>Boolean &mdash; Default: false</i><br />
-        Input reads are paired-end; enables read-pair scoring in haplotype rematching
-</p>
 <p name="GermlinePipeline.known_hotspot_file">
         <b>GermlinePipeline.known_hotspot_file</b><br />
         <i>File? &mdash; Default: None</i><br />
@@ -175,7 +170,7 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.reference_genome">
         <b>GermlinePipeline.reference_genome</b><br />
         <i>String </i> &mdash;
-         (shared: VariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Genome selector: hg38, b37, hg38_taps, hg38_nist_v3, hg38_nist_v3_with_decoy, hg38_no_alt, mm10, mm39. Default to hg38 <br />
+         Genome selector, shared by all stages. Only genomes that every stage supports are allowed. Allowed: hg38, hg38_nist_v3_with_decoy <br />
 </p>
 <p name="GermlinePipeline.monitoring_script_input">
         <b>GermlinePipeline.monitoring_script_input</b><br />
@@ -197,11 +192,6 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Array[File] </i> &mdash;
          Background (normal sample) cram index files for somatic calling <br />
 </p>
-<p name="GermlinePipeline.bed_graph">
-        <b>GermlinePipeline.bed_graph</b><br />
-        <i>Array[File]? </i> &mdash;
-         Previously calculated input bedGraph files holding the coverage per base (outputs with the sequencing data). <br />
-</p>
 <p name="GermlinePipeline.cnv_create_md5_checksum_outputs">
         <b>GermlinePipeline.cnv_create_md5_checksum_outputs</b><br />
         <i>Boolean </i> &mdash;
@@ -210,7 +200,12 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.cohort_reads_count_matrix_override">
         <b>GermlinePipeline.cohort_reads_count_matrix_override</b><br />
         <i>File? </i> &mdash;
-         GenomicRanges object of the cohort reads count matrix in rds file format. By default the cohort matching reference_genome is taken from the genome resources. <br />
+         cn.mops cohort reads count matrix (rds) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort <br />
+</p>
+<p name="GermlinePipeline.depth_annotation_override">
+        <b>GermlinePipeline.depth_annotation_override</b><br />
+        <i>File? </i> &mdash;
+         Prebuilt reference annotation for the depth CNV caller (parquet from build_depth_annotation: GC, N, low-mappability and segdup fraction per 100 bp). Default: built in the run from the reference and the GIAB stratification BEDs <br />
 </p>
 <p name="GermlinePipeline.filtering_model">
         <b>GermlinePipeline.filtering_model</b><br />
@@ -220,7 +215,7 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.ploidy_file">
         <b>GermlinePipeline.ploidy_file</b><br />
         <i>File? </i> &mdash;
-         X chromosome ploidy of the cohort and the additional sample. Each sample is represented on a number on a separate row. Ploidy of the default cohort can be found in the template. The last row corresponds to the sample being called. Genome independent. <br />
+         cn.mops ploidy file of the cohort plus this sample (plus_male / plus_female), required with run_cnmops <br />
 </p>
 <p name="GermlinePipeline.sv_calls_vcf">
         <b>GermlinePipeline.sv_calls_vcf</b><br />
@@ -337,11 +332,6 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>File? </i> &mdash;
          (PGx) TensorRT model for calling variants (onnx format) <br />
 </p>
-<p name="GermlinePipeline.ref_files_for_tarball">
-        <b>GermlinePipeline.ref_files_for_tarball</b><br />
-        <i>Array[File]? </i> &mdash;
-         List of references for CreateReferenceCache task. <br />
-</p>
 <p name="GermlinePipeline.n_threads">
         <b>GermlinePipeline.n_threads</b><br />
         <i>Int? </i> &mdash;
@@ -417,7 +407,7 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.run_cnv">
         <b>GermlinePipeline.run_cnv</b><br />
         <i>Boolean </i> &mdash;
-         Run germline CNV calling (cn.MOPS + CNVpytor). Requires bed_graph and ploidy_file <br />
+         Run germline CNV calling (cohort-free depth CNV caller) <br />
 </p>
 <p name="GermlinePipeline.run_sv">
         <b>GermlinePipeline.run_sv</b><br />
@@ -443,6 +433,11 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.run_segdup</b><br />
         <i>Boolean </i> &mdash;
          Run segmental duplication analysis (parascopy/LPA) <br />
+</p>
+<p name="GermlinePipeline.is_paired_end">
+        <b>GermlinePipeline.is_paired_end</b><br />
+        <i>Boolean </i> &mdash;
+         Input reads are paired-end: read-pair scoring in SV haplotype rematching and discordant-pair CNV candidates <br />
 </p>
 <p name="GermlinePipeline.active_areas_min_base_quality">
         <b>GermlinePipeline.active_areas_min_base_quality</b><br />
@@ -484,20 +479,15 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Int </i> &mdash;
          Minimal base quality for local assembly of haplotypes <br />
 </p>
-<p name="GermlinePipeline.dv_diploid_sampling_in_haplotypes">
-        <b>GermlinePipeline.dv_diploid_sampling_in_haplotypes</b><br />
+<p name="GermlinePipeline.diploid_sampling_in_haplotypes">
+        <b>GermlinePipeline.diploid_sampling_in_haplotypes</b><br />
         <i>Boolean? </i> &mdash;
-         (VariantCalling) Use diploid sampling strategy for haplotype selection <br />
+         Use diploid sampling strategy for haplotype selection <br />
 </p>
 <p name="GermlinePipeline.dv_ensemble_size">
         <b>GermlinePipeline.dv_ensemble_size</b><br />
         <i>Int </i> &mdash;
          (VariantCalling) Second-pass GPU ensemble k when model_is_gpu_ensemble is true, otherwise number of local subpasses. Values <= 1 disable second-pass inference; values >= 2 enable it. <br />
-</p>
-<p name="GermlinePipeline.dv_include_reference_in_haplotypes">
-        <b>GermlinePipeline.dv_include_reference_in_haplotypes</b><br />
-        <i>Boolean? </i> &mdash;
-         (VariantCalling) Include the reference sequence in the sampled haplotypes <br />
 </p>
 <p name="GermlinePipeline.dv_max_reads_per_partition">
         <b>GermlinePipeline.dv_max_reads_per_partition</b><br />
@@ -514,15 +504,25 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Int </i> &mdash;
          (VariantCalling) Minimum mapping quality for reads to appear in pileup images (input to CNN) and to be considered as supporting an alt-allele in candidate generation <br />
 </p>
-<p name="GermlinePipeline.dv_num_haplotypes">
-        <b>GermlinePipeline.dv_num_haplotypes</b><br />
-        <i>Int? </i> &mdash;
-         (VariantCalling) Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image. <br />
+<p name="GermlinePipeline.dv_min_variant_quality_exome_hmer_indels">
+        <b>GermlinePipeline.dv_min_variant_quality_exome_hmer_indels</b><br />
+        <i>Int </i> &mdash;
+         (VariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS <br />
 </p>
-<p name="GermlinePipeline.dv_run_haplotype_sampling">
-        <b>GermlinePipeline.dv_run_haplotype_sampling</b><br />
-        <i>Boolean </i> &mdash;
-         (VariantCalling) Whether to run haplotype sampling to create pangenome haplotypes. Default: false <br />
+<p name="GermlinePipeline.dv_min_variant_quality_hmer_indels">
+        <b>GermlinePipeline.dv_min_variant_quality_hmer_indels</b><br />
+        <i>Int </i> &mdash;
+         (VariantCalling) Minimal h-mer indel quality in order to be labeled as PASS <br />
+</p>
+<p name="GermlinePipeline.dv_min_variant_quality_non_hmer_indels">
+        <b>GermlinePipeline.dv_min_variant_quality_non_hmer_indels</b><br />
+        <i>Int </i> &mdash;
+         (VariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS <br />
+</p>
+<p name="GermlinePipeline.dv_min_variant_quality_snps">
+        <b>GermlinePipeline.dv_min_variant_quality_snps</b><br />
+        <i>Int </i> &mdash;
+         (VariantCalling) Minimal snp variant quality in order to be labeled as PASS <br />
 </p>
 <p name="GermlinePipeline.dv_scatter_intervals_break">
         <b>GermlinePipeline.dv_scatter_intervals_break</b><br />
@@ -564,10 +564,20 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Float? </i> &mdash;
          Minimal variant allele frequency for h-indels to not filter out by allele frequency ratio <br />
 </p>
+<p name="GermlinePipeline.haplotype_minimap_extra_args">
+        <b>GermlinePipeline.haplotype_minimap_extra_args</b><br />
+        <i>String? </i> &mdash;
+         Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring <br />
+</p>
 <p name="GermlinePipeline.hard_qual_filter">
         <b>GermlinePipeline.hard_qual_filter</b><br />
         <i>Int </i> &mdash;
          Any variant with QUAL < hard_qual_filter will be discarded from the VCF file <br />
+</p>
+<p name="GermlinePipeline.include_reference_in_haplotypes">
+        <b>GermlinePipeline.include_reference_in_haplotypes</b><br />
+        <i>Boolean? </i> &mdash;
+         Include the reference sequence in the sampled haplotypes <br />
 </p>
 <p name="GermlinePipeline.input_flow_order">
         <b>GermlinePipeline.input_flow_order</b><br />
@@ -624,25 +634,10 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Int </i> &mdash;
          Minimal number of reads, that support a snp, required to generate a candidate variant <br />
 </p>
-<p name="GermlinePipeline.min_variant_quality_exome_hmer_indels">
-        <b>GermlinePipeline.min_variant_quality_exome_hmer_indels</b><br />
-        <i>Int </i> &mdash;
-         Minimal non-h-mer indel quality in order to be labeled as PASS <br />
-</p>
-<p name="GermlinePipeline.min_variant_quality_hmer_indels">
-        <b>GermlinePipeline.min_variant_quality_hmer_indels</b><br />
-        <i>Int </i> &mdash;
-         Minimal h-mer indel quality in order to be labeled as PASS <br />
-</p>
-<p name="GermlinePipeline.min_variant_quality_non_hmer_indels">
-        <b>GermlinePipeline.min_variant_quality_non_hmer_indels</b><br />
-        <i>Int </i> &mdash;
-         Minimal non-h-mer indel quality in order to be labeled as PASS <br />
-</p>
-<p name="GermlinePipeline.min_variant_quality_snps">
-        <b>GermlinePipeline.min_variant_quality_snps</b><br />
-        <i>Int </i> &mdash;
-         Minimal snp variant quality in order to be labeled as PASS <br />
+<p name="GermlinePipeline.num_haplotypes">
+        <b>GermlinePipeline.num_haplotypes</b><br />
+        <i>Int? </i> &mdash;
+         Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image. <br />
 </p>
 <p name="GermlinePipeline.optimization_level">
         <b>GermlinePipeline.optimization_level</b><br />
@@ -694,6 +689,11 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Float </i> &mdash;
          Alternate allele frequency assumed for every marker by the ROH caller, in place of a population frequency table <br />
 </p>
+<p name="GermlinePipeline.run_haplotype_sampling">
+        <b>GermlinePipeline.run_haplotype_sampling</b><br />
+        <i>Boolean </i> &mdash;
+         Whether to run haplotype sampling to create pangenome haplotypes. Default: false <br />
+</p>
 <p name="GermlinePipeline.run_ploidy_estimation">
         <b>GermlinePipeline.run_ploidy_estimation</b><br />
         <i>Boolean </i> &mdash;
@@ -727,7 +727,7 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.cushion_size">
         <b>GermlinePipeline.cushion_size</b><br />
         <i>Int? </i> &mdash;
-         Cushion size around CNV breakpoints for split-read analysis and jump alignment analysis <br />
+         Cushion size around CNV breakpoints for split-read and discordant-pair analysis <br />
 </p>
 <p name="GermlinePipeline.filtering_model_decision_threshold">
         <b>GermlinePipeline.filtering_model_decision_threshold</b><br />
@@ -738,6 +738,21 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.min_pair_span</b><br />
         <i>Int? </i> &mdash;
          Minimum span (template length) of a discordant read pair for it to count as duplication or deletion evidence. Defaults to 800 in the tool <br />
+</p>
+<p name="GermlinePipeline.min_sv_length_to_integrate">
+        <b>GermlinePipeline.min_sv_length_to_integrate</b><br />
+        <i>Int </i> &mdash;
+         Minimum length (bp) of the SV DEL / DUP calls merged with the CNV calls when sv_calls_vcf is given; shorter SV calls are kept unmerged. Default is 500, the minimum CNV call length <br />
+</p>
+<p name="GermlinePipeline.run_cnmops">
+        <b>GermlinePipeline.run_cnmops</b><br />
+        <i>Boolean </i> &mdash;
+         Also run cn.mops with the genome's cohort and add its calls as candidates, default false <br />
+</p>
+<p name="GermlinePipeline.sex_karyotype">
+        <b>GermlinePipeline.sex_karyotype</b><br />
+        <i>String? </i> &mdash;
+         Sex karyotype (XX, XY, XXY, XYY, X0, XXX, XXXY): one X makes chrX haploid, a Y makes chrY haploid, no Y leaves chrY not called. Default: inferred from depth; if ambiguous, chrX and chrY are not called <br />
 </p>
 <p name="GermlinePipeline.skip_figure_generation">
         <b>GermlinePipeline.skip_figure_generation</b><br />
@@ -774,10 +789,25 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>String </i> &mdash;
          Minimap2 preset for alignment (default: asm5) <br />
 </p>
-<p name="GermlinePipeline.VariantCalling.HaplotypeSampling.minimap_extra_args">
-        <b>GermlinePipeline.VariantCalling.HaplotypeSampling.minimap_extra_args</b><br />
-        <i>String? </i> &mdash;
-         Additional extra arguments to pass to minimap2 (default: empty) <br />
+<p name="GermlinePipeline.CNV.DepthTrack.merged_loci_bed">
+        <b>GermlinePipeline.CNV.DepthTrack.merged_loci_bed</b><br />
+        <i>File? </i> &mdash;
+         Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given. <br />
+</p>
+<p name="GermlinePipeline.CNV.DepthTrack.per_base_bedgraph">
+        <b>GermlinePipeline.CNV.DepthTrack.per_base_bedgraph</b><br />
+        <i>Boolean </i> &mdash;
+         Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false <br />
+</p>
+<p name="GermlinePipeline.CNV.CnmopsCoverage.merged_loci_bed">
+        <b>GermlinePipeline.CNV.CnmopsCoverage.merged_loci_bed</b><br />
+        <i>File? </i> &mdash;
+         Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given. <br />
+</p>
+<p name="GermlinePipeline.CNV.CnmopsCoverage.no_per_base">
+        <b>GermlinePipeline.CNV.CnmopsCoverage.no_per_base</b><br />
+        <i>Boolean </i> &mdash;
+         When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs. <br />
 </p>
 <p name="GermlinePipeline.CNV.CnmopsCNVCalling.cap_coverage_override">
         <b>GermlinePipeline.CNV.CnmopsCNVCalling.cap_coverage_override</b><br />
@@ -798,6 +828,11 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.PGx.EfficientDV.show_bg_fields</b><br />
         <i>Boolean </i> &mdash;
          Show background fields in the output vcf. Default: false. Mostly relevant for somatic calling. <br />
+</p>
+<p name="GermlinePipeline.PGx.EfficientDV.run_haplotype_sampling">
+        <b>GermlinePipeline.PGx.EfficientDV.run_haplotype_sampling</b><br />
+        <i>Boolean </i> &mdash;
+         Whether to run haplotype sampling to create pangenome haplotypes. Default: false <br />
 </p>
 <p name="GermlinePipeline.PGx.EfficientDV.scatter_intervals_break">
         <b>GermlinePipeline.PGx.EfficientDV.scatter_intervals_break</b><br />
@@ -908,6 +943,26 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.PGx.EfficientDV.pangenome_haplotypes_index</b><br />
         <i>File? </i> &mdash;
          Optional pangenome haplotypes cram index file <br />
+</p>
+<p name="GermlinePipeline.PGx.EfficientDV.haplotype_minimap_extra_args">
+        <b>GermlinePipeline.PGx.EfficientDV.haplotype_minimap_extra_args</b><br />
+        <i>String? </i> &mdash;
+         Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring <br />
+</p>
+<p name="GermlinePipeline.PGx.EfficientDV.num_haplotypes">
+        <b>GermlinePipeline.PGx.EfficientDV.num_haplotypes</b><br />
+        <i>Int? </i> &mdash;
+         Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image. <br />
+</p>
+<p name="GermlinePipeline.PGx.EfficientDV.include_reference_in_haplotypes">
+        <b>GermlinePipeline.PGx.EfficientDV.include_reference_in_haplotypes</b><br />
+        <i>Boolean? </i> &mdash;
+         Include the reference sequence in the sampled haplotypes <br />
+</p>
+<p name="GermlinePipeline.PGx.EfficientDV.diploid_sampling_in_haplotypes">
+        <b>GermlinePipeline.PGx.EfficientDV.diploid_sampling_in_haplotypes</b><br />
+        <i>Boolean? </i> &mdash;
+         Use diploid sampling strategy for haplotype selection <br />
 </p>
 <p name="GermlinePipeline.PGx.EfficientDV.optimization_level">
         <b>GermlinePipeline.PGx.EfficientDV.optimization_level</b><br />
@@ -1028,11 +1083,6 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.PGx.EfficientDV.HaplotypeSampling.minimap2_preset</b><br />
         <i>String </i> &mdash;
          Minimap2 preset for alignment (default: asm5) <br />
-</p>
-<p name="GermlinePipeline.PGx.EfficientDV.HaplotypeSampling.minimap_extra_args">
-        <b>GermlinePipeline.PGx.EfficientDV.HaplotypeSampling.minimap_extra_args</b><br />
-        <i>String? </i> &mdash;
-         Additional extra arguments to pass to minimap2 (default: empty) <br />
 </p>
 <p name="GermlinePipeline.SegDup.DV.show_bg_fields">
         <b>GermlinePipeline.SegDup.DV.show_bg_fields</b><br />
@@ -1158,6 +1208,11 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.SegDup.DV.pangenome_haplotypes_index</b><br />
         <i>File? </i> &mdash;
          Optional pangenome haplotypes cram index file <br />
+</p>
+<p name="GermlinePipeline.SegDup.DV.haplotype_minimap_extra_args">
+        <b>GermlinePipeline.SegDup.DV.haplotype_minimap_extra_args</b><br />
+        <i>String? </i> &mdash;
+         Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring <br />
 </p>
 <p name="GermlinePipeline.SegDup.DV.num_haplotypes">
         <b>GermlinePipeline.SegDup.DV.num_haplotypes</b><br />
@@ -1314,11 +1369,6 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>String </i> &mdash;
          Minimap2 preset for alignment (default: asm5) <br />
 </p>
-<p name="GermlinePipeline.SegDup.DV.HaplotypeSampling.minimap_extra_args">
-        <b>GermlinePipeline.SegDup.DV.HaplotypeSampling.minimap_extra_args</b><br />
-        <i>String? </i> &mdash;
-         Additional extra arguments to pass to minimap2 (default: empty) <br />
-</p>
 
 ### Optional reference files
 <p name="GermlinePipeline.annotation_intervals">
@@ -1336,15 +1386,15 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>File? </i> &mdash;
          (VariantCalling) Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass; GPU ensemble second-pass inference still requires model_onnx. <br />
 </p>
-<p name="GermlinePipeline.dv_ref_gbz_for_haplotypes">
-        <b>GermlinePipeline.dv_ref_gbz_for_haplotypes</b><br />
+<p name="GermlinePipeline.haplotype_alignment_reference_fasta">
+        <b>GermlinePipeline.haplotype_alignment_reference_fasta</b><br />
         <i>File? </i> &mdash;
-         (VariantCalling) Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
+         Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta) <br />
 </p>
-<p name="GermlinePipeline.dv_ref_hapl">
-        <b>GermlinePipeline.dv_ref_hapl</b><br />
+<p name="GermlinePipeline.haplotype_alignment_reference_fasta_index">
+        <b>GermlinePipeline.haplotype_alignment_reference_fasta_index</b><br />
         <i>File? </i> &mdash;
-         (VariantCalling) Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
+         Index (.fai) of haplotype_alignment_reference_fasta <br />
 </p>
 <p name="GermlinePipeline.ref_dbsnp">
         <b>GermlinePipeline.ref_dbsnp</b><br />
@@ -1356,10 +1406,40 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>File? </i> &mdash;
          DbSNP vcf index <br />
 </p>
+<p name="GermlinePipeline.ref_gbz_for_haplotypes">
+        <b>GermlinePipeline.ref_gbz_for_haplotypes</b><br />
+        <i>File? </i> &mdash;
+         Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
+</p>
+<p name="GermlinePipeline.ref_hapl">
+        <b>GermlinePipeline.ref_hapl</b><br />
+        <i>File? </i> &mdash;
+         Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
+</p>
 <p name="GermlinePipeline.roh_blacklist_override">
         <b>GermlinePipeline.roh_blacklist_override</b><br />
         <i>File? </i> &mdash;
          BED of alignment-artefact regions to exclude from the reported runs of homozygosity, overriding the genome default (ENCODE blacklist v2) <br />
+</p>
+<p name="GermlinePipeline.PGx.EfficientDV.haplotype_alignment_reference_fasta">
+        <b>GermlinePipeline.PGx.EfficientDV.haplotype_alignment_reference_fasta</b><br />
+        <i>File? </i> &mdash;
+         Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta) <br />
+</p>
+<p name="GermlinePipeline.PGx.EfficientDV.haplotype_alignment_reference_fasta_index">
+        <b>GermlinePipeline.PGx.EfficientDV.haplotype_alignment_reference_fasta_index</b><br />
+        <i>File? </i> &mdash;
+         Index (.fai) of haplotype_alignment_reference_fasta <br />
+</p>
+<p name="GermlinePipeline.PGx.EfficientDV.ref_gbz_for_haplotypes">
+        <b>GermlinePipeline.PGx.EfficientDV.ref_gbz_for_haplotypes</b><br />
+        <i>File? </i> &mdash;
+         Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
+</p>
+<p name="GermlinePipeline.PGx.EfficientDV.ref_hapl">
+        <b>GermlinePipeline.PGx.EfficientDV.ref_hapl</b><br />
+        <i>File? </i> &mdash;
+         Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
 </p>
 <p name="GermlinePipeline.PGx.EfficientDV.model_serialized">
         <b>GermlinePipeline.PGx.EfficientDV.model_serialized</b><br />
@@ -1385,6 +1465,16 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.PGx.EfficientDV.ref_dbsnp_index</b><br />
         <i>File? </i> &mdash;
          DbSNP vcf index <br />
+</p>
+<p name="GermlinePipeline.SegDup.DV.haplotype_alignment_reference_fasta">
+        <b>GermlinePipeline.SegDup.DV.haplotype_alignment_reference_fasta</b><br />
+        <i>File? </i> &mdash;
+         Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta) <br />
+</p>
+<p name="GermlinePipeline.SegDup.DV.haplotype_alignment_reference_fasta_index">
+        <b>GermlinePipeline.SegDup.DV.haplotype_alignment_reference_fasta_index</b><br />
+        <i>File? </i> &mdash;
+         Index (.fai) of haplotype_alignment_reference_fasta <br />
 </p>
 <p name="GermlinePipeline.SegDup.DV.ref_gbz_for_haplotypes">
         <b>GermlinePipeline.SegDup.DV.ref_gbz_for_haplotypes</b><br />
@@ -1573,87 +1663,72 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.cnv_cnmops_cnv_calls_bed">
         <b>GermlinePipeline.cnv_cnmops_cnv_calls_bed</b><br />
         <i>File?</i><br />
-        CNMOPS CNV calls in bed format (only when run_cnv)
+        CNMOPS CNV calls in bed format (only with run_cnmops) (only when run_cnv)
 </p>
 <p name="GermlinePipeline.cnv_cnmops_vcf">
         <b>GermlinePipeline.cnv_cnmops_vcf</b><br />
         <i>File?</i><br />
-        CNMOPS CNV calls in VCF format (only when run_cnv)
+        CNMOPS CNV calls in VCF format (only with run_cnmops) (only when run_cnv)
 </p>
 <p name="GermlinePipeline.cnv_cnmops_cnv_calls_vcf_index">
         <b>GermlinePipeline.cnv_cnmops_cnv_calls_vcf_index</b><br />
         <i>File?</i><br />
-        Index file for the CNMOPS CNV calls VCF (only when run_cnv)
+        Index file for the CNMOPS CNV calls VCF (only with run_cnmops) (only when run_cnv)
 </p>
-<p name="GermlinePipeline.cnv_cnvpytor_cnv_calls_bed">
-        <b>GermlinePipeline.cnv_cnvpytor_cnv_calls_bed</b><br />
+<p name="GermlinePipeline.cnv_depth_cnv_calls_vcf">
+        <b>GermlinePipeline.cnv_depth_cnv_calls_vcf</b><br />
         <i>File?</i><br />
-        CNVpytor CNV calls in bed format (only when run_cnv)
+        Depth CNV calls before split-read candidates, evidence and filtering, in VCF format (only when run_cnv)
 </p>
-<p name="GermlinePipeline.cnv_cnvpytor_vcf">
-        <b>GermlinePipeline.cnv_cnvpytor_vcf</b><br />
+<p name="GermlinePipeline.cnv_depth_cnv_calls_vcf_index">
+        <b>GermlinePipeline.cnv_depth_cnv_calls_vcf_index</b><br />
         <i>File?</i><br />
-        CNVpytor CNV calls in VCF format (only when run_cnv)
-</p>
-<p name="GermlinePipeline.cnv_cnvpytor_cnv_calls_vcf_index">
-        <b>GermlinePipeline.cnv_cnvpytor_cnv_calls_vcf_index</b><br />
-        <i>File?</i><br />
-        Index file for the CNVpytor CNV calls VCF (only when run_cnv)
+        Index file for the depth CNV calls VCF (only when run_cnv)
 </p>
 <p name="GermlinePipeline.cnv_bed">
         <b>GermlinePipeline.cnv_bed</b><br />
         <i>File?</i><br />
-        Final (combined) CNV calls in bed format (only when run_cnv)
+        Final CNV calls in bed format (only when run_cnv)
 </p>
 <p name="GermlinePipeline.cnv_vcf">
         <b>GermlinePipeline.cnv_vcf</b><br />
         <i>File?</i><br />
-        Combined CNV calls in vcf format (only when run_cnv)
+        Final CNV calls in vcf format (only when run_cnv)
 </p>
 <p name="GermlinePipeline.cnv_vcf_index">
         <b>GermlinePipeline.cnv_vcf_index</b><br />
         <i>File?</i><br />
-        Index of the combined CNV calls in vcf format (only when run_cnv)
+        Index of the final CNV calls in vcf format (only when run_cnv)
 </p>
 <p name="GermlinePipeline.cnv_split_read_evidence">
         <b>GermlinePipeline.cnv_split_read_evidence</b><br />
         <i>File?</i><br />
-        BAM file with split read evidence supporting combined CNV calls (only when run_cnv)
+        BAM file with split read and discordant pair evidence supporting the CNV calls (only when run_cnv)
 </p>
 <p name="GermlinePipeline.cnv_split_read_evidence_index">
         <b>GermlinePipeline.cnv_split_read_evidence_index</b><br />
         <i>File?</i><br />
-        Index file for the BAM with split read evidence supporting combined CNV calls (only when run_cnv)
+        Index file for the BAM with split read evidence supporting the CNV calls (only when run_cnv)
 </p>
-<p name="GermlinePipeline.cnv_realign_read_evidence">
-        <b>GermlinePipeline.cnv_realign_read_evidence</b><br />
+<p name="GermlinePipeline.cnv_depth_coverage">
+        <b>GermlinePipeline.cnv_depth_coverage</b><br />
         <i>File?</i><br />
-        BAM file with read evidence supporting combined CNV calls (only when run_cnv)
-</p>
-<p name="GermlinePipeline.cnv_realign_read_evidence_index">
-        <b>GermlinePipeline.cnv_realign_read_evidence_index</b><br />
-        <i>File?</i><br />
-        Index file for the BAM with read evidence supporting combined CNV calls (only when run_cnv)
-</p>
-<p name="GermlinePipeline.cnv_combine_read_scores_csv">
-        <b>GermlinePipeline.cnv_combine_read_scores_csv</b><br />
-        <i>File?</i><br />
-        CSV file with jalign scores for each read (only when run_cnv)
+        100 bp read depth of the sample (mosdepth regions, all reads) (only when run_cnv)
 </p>
 <p name="GermlinePipeline.cnv_combined_coverage_plot">
         <b>GermlinePipeline.cnv_combined_coverage_plot</b><br />
         <i>File?</i><br />
-        CNV coverage plot for combined calls in JPEG format (only generated if skip_figure_generation is false) (only when run_cnv)
+        CNV coverage plot in JPEG format (only generated if skip_figure_generation is false and sv_calls_vcf is not given) (only when run_cnv)
 </p>
 <p name="GermlinePipeline.cnv_combined_dup_del_plot">
         <b>GermlinePipeline.cnv_combined_dup_del_plot</b><br />
         <i>File?</i><br />
-        Duplication and deletion calls plot for combined calls in JPEG format (only generated if skip_figure_generation is false) (only when run_cnv)
+        Duplication and deletion calls plot in JPEG format (only generated if skip_figure_generation is false and sv_calls_vcf is not given) (only when run_cnv)
 </p>
 <p name="GermlinePipeline.cnv_combined_copy_number_plot">
         <b>GermlinePipeline.cnv_combined_copy_number_plot</b><br />
         <i>File?</i><br />
-        Copy number calls plot for combined calls in JPEG format (only generated if skip_figure_generation is false) (only when run_cnv)
+        Copy number calls plot in JPEG format (only generated if skip_figure_generation is false and sv_calls_vcf is not given) (only when run_cnv)
 </p>
 <p name="GermlinePipeline.cnv_md5_checksums_json">
         <b>GermlinePipeline.cnv_md5_checksums_json</b><br />

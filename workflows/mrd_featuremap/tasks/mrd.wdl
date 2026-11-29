@@ -40,6 +40,8 @@ task MrdDataAnalysis {
       ~{true="--filter-funnel-json " false="" defined(filter_funnel_json)}~{filter_funnel_json} \
       ~{true="--thresh-noise-lq-reads " false="" defined(mrd_analysis_params.thresh_noise_lq_reads)}~{mrd_analysis_params.thresh_noise_lq_reads} \
       ~{true="--thresh-multi-read-pvalue " false="" defined(mrd_analysis_params.thresh_multi_read_pvalue)}~{mrd_analysis_params.thresh_multi_read_pvalue} \
+      ~{true="--multi-read-skip-min-vaf " false="" defined(mrd_analysis_params.multi_read_skip_min_vaf)}~{mrd_analysis_params.multi_read_skip_min_vaf} \
+      ~{true="--multi-read-skip-min-supported-fraction " false="" defined(mrd_analysis_params.multi_read_skip_min_supported_fraction)}~{mrd_analysis_params.multi_read_skip_min_supported_fraction} \
       ~{true="--alpha " false="" defined(mrd_analysis_params.mrd_detection_fpr)}~{mrd_analysis_params.mrd_detection_fpr} \
       ~{true="--lod-fpr " false="" defined(mrd_analysis_params.lod_fpr)}~{mrd_analysis_params.lod_fpr} \
       ~{true="--lod-recall " false="" defined(mrd_analysis_params.lod_recall)}~{mrd_analysis_params.lod_recall}

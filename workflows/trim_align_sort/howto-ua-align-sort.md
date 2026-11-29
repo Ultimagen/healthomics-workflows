@@ -24,10 +24,10 @@ The most up-to-date docker images can be found in the `workflows/trim_align_sort
     ultimagenomics/ (hosted on DockerHub)
 
 ### UA docker:
-    ultimagenomics/alignment:4.1.4
+    ultimagenomics/alignment:4.1.8
 
 ### Sorter docker:
-    ultimagenomics/sorter:1.6.11
+    ultimagenomics/sorter:1.6.12
 
 ## System Requirements
     1. CPUs: 32-40 

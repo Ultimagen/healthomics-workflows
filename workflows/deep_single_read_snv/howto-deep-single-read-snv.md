@@ -147,7 +147,14 @@ Naming convention: curly braces denote WDL variable names (e.g. `{input_cram_bam
 - `{input_cram_bam}` (+ `{input_cram_bam_index}`) — the input CRAM/BAM and its index.
 - `{base_file_name}` — base name for output files (must not contain spaces, `#`, `,`, or the substrings `test`/`train`).
 - Coverage — provide **either** `{sorter_json_stats_file_list}` (sorter JSON stats, from which mean coverage and total aligned bases are extracted) **or** both `{mean_coverage}` and `{total_aligned_bases}`. (Not required for `inference_only` with a supplied `{input_featuremap_vcf}`.)
-- `{reference_genome}` — genome selector; only `hg38` is supported.
+- `{reference_genome}` — genome selector, `hg38` (default) or `hg38_nist_v3_with_decoy`. It resolves the
+  reference FASTA/index/dict, the training and scatter interval lists, the FeatureMap BED, the reference
+  trinucleotide frequencies and the `{annotation_files}` struct (dbSNP, gnomAD and UG HCR with their
+  indices) from the workflow's reference bundle — see
+  [howto-custom-reference-genome.md](howto-custom-reference-genome.md). Each of those can be passed
+  explicitly to override the bundle default (`{annotation_files}`,
+  `{scatter_interval_list}`, `{random_sample_trinuc_freq}`). When snvfind is not scattered it is
+  restricted to `featuremap_params.bed_file` if set, otherwise to the genome's featuremap BED.
 
 ### Mode and model inputs
 - `{mode}` — one of `full` (default), `train_only`, `inference_only`.
@@ -209,7 +216,7 @@ Other params:
 
 ### Scatter, memory and execution
 - `{override_num_shards_featuremap}` — optional override for the genomic shard count of the `snvfind` scatter (and the inference tensorize BEDs it feeds). Unset by default: the count auto-scales from mean coverage (`ceil(mean_coverage*3)`) to keep per-shard tensorize memory bounded. Set it to force a fixed count.
-- `{scatter_interval_list}` — interval list defining the scatter regions (should match `featuremap_params.bed_file`).
+- `{scatter_interval_list}` — (optional) interval list defining the scatter regions; defaults to the scatter interval list of `reference_genome`.
 - `{override_memory_gb_CreateFeatureMap}`, `{override_memory_gb_PrepareRawFeatureMap}`, `{override_memory_gb_PrepareRandomSampleFeatureMap}` — memory overrides for those tasks.
 - `{raise_exceptions_in_report}` — fail the pipeline if the QC report raises an error.
 - `{preemptible_tries}`, `{no_address_override}`, `{cloud_provider_override}`, `{monitoring_script_input}` — execution controls.

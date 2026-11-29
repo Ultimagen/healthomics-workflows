@@ -44,7 +44,7 @@
         "optional": true
     },
     "TrimAlignSort.ref_fastas_cram": {
-        "description": "List of references for CreateReferenceCache task. Optional - if not provided, cache_tarball will not be created.",
+        "description": "List of references for CreateReferenceCache task. Optional - if not provided, the pre-made reference cache from globals (reference_cache_tarball) is used.",
         "optional": true
     },
     "TrimAlignSort.reference_genome": {

@@ -20,7 +20,7 @@
         "aligned": false,
         "output_group": "{minorRG}",
         "output_path": "{RunID}/{RunID}_{minorRG}",
-        "demux_extra_args": "--cell-barcode-umi-length 12  --fastq-header-line='{instrument}:{ri}:{ri}:{ri}:{camera}:{ring}:{tile}:{xpos}:{ypos}:{segment-num}:{first-flow-signal}:{filtered}:{RSQ}:{barcode-seq}:{umis}:{bead-index}' --fastq-underscores-for-missing-fields=true --trimmed-tags=rg --sample-nr-reads=1000000 --output-format={fm} --sort=false",
+        "demux_extra_args": "--cell-barcode-umi-length 12  --fastq-header-line='{instrument}:{ri}:{wafer-id|ri}:{chuck|ri}:{camera}:{ring}:{tile}:{xpos}:{ypos}:{segment-num}:{first-flow-signal}:{filtered}:{RSQ}:{barcode-seq}:{umis}:{bead-index}' --trimmed-tags=rg --sample-nr-reads=1000000 --output-format={fm} --sort=false",
         "single_cell_cbc_classifier": "s3://ultimagen-workflow-resources-us-east-1/single_cell/class_suspicious_cells/cbc_classifier_params_10x_v1.json"
     },
     "SingleCell.star_genome": "s3://ultimagen-workflow-resources-us-east-1/bioinfo-resources/tools/STAR_hg38_cr_2.7.8a.zip",
@@ -34,7 +34,7 @@
         "formats_description": "s3://ultimagen-workflow-resources-us-east-1/trimmer-formats/3.12/public/single_cell/10x-flex.json",
         "format": "10x BDB flex",
         "failure_read_group": "unmatched",
-        "extra_args": "--compare \"rq<=1.0\" --histogram=%1.histogram.csv --failure-field=fm:Z:cram  --output-field fm:Z:fastq --output-qname %Q/1 --output-field rg:Z:S1_L001_R1_001 --output-sequence %1%2 --new-output-context --output-field fm:Z:fastq --output-qname %Q/2 --output-field rg:Z:S1_L001_R2_001 --output-sequence %5%4%3",
+        "extra_args": "--histogram=%1.histogram.csv --failure-field=fm:Z:cram  --output-field fm:Z:fastq --output-qname %Q/1 --output-field rg:Z:S1_L001_R1_001 --output-sequence %1%2 --new-output-context --output-field fm:Z:fastq --output-qname %Q/2 --output-field rg:Z:S1_L001_R2_001 --output-sequence %5%4%3",
         "add_run_id_as_ri_tag": true,
         "pattern_files": [
             "s3://ultimagen-workflow-resources-us-east-1/trimmer-formats/3.12/public/trim_align_sort/catchall.csv",

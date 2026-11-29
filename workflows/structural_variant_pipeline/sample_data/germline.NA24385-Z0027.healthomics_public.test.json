@@ -39,5 +39,5 @@
         "prefix_to_strip": "GRCh38#0#"
     },
     "SVPipeline.cloud_provider_override": "aws",
-    "SVPipeline.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.0.sh"
+    "SVPipeline.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh"
 }

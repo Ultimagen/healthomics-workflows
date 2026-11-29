@@ -2,18 +2,14 @@
     "GermlineCNVPipeline.base_file_name": "HG002.full_sample.test",
     "GermlineCNVPipeline.input_bam_file": "s3://ultimagen-workflow-resources-us-east-1/sample_data/germline/NA24385-Z0027.cram",
     "GermlineCNVPipeline.input_bam_file_index": "s3://ultimagen-workflow-resources-us-east-1/sample_data/germline/NA24385-Z0027.cram.crai",
-    "GermlineCNVPipeline.bed_graph": [
-        "s3://ultimagen-workflow-resources-us-east-1/sample_data/germline/NA24385-Z0027.bedgraph.gz"
-    ],
     "GermlineCNVPipeline.reference_genome": "hg38",
     "GermlineCNVPipeline.skip_filtering": false,
     "GermlineCNVPipeline.skip_figure_generation": false,
-    "GermlineCNVPipeline.ploidy_file": "s3://ultimagen-workflow-resources-us-east-1/hg38/germline_CNV_cohort/v2.0/HapMap2_65samples_cohort_v2.0.plus_male.ploidy",
+    "GermlineCNVPipeline.run_cnmops": false,
     "GermlineCNVPipeline.cushion_size": 1500,
     "GermlineCNVPipeline.create_md5_checksum_outputs": false,
-    "GermlineCNVPipeline.filtering_model": "s3://ultimagen-workflow-resources-us-east-1/filtering_models/cnv_filtering_model_v1.7.4.pkl",
-    "GermlineCNVPipeline.filtering_model_decision_threshold": 31,
-    "GermlineCNVPipeline.cohort_reads_count_matrix_override": "s3://ultimagen-workflow-resources-us-east-1/hg38/germline_CNV_cohort/v2.0/HapMap2_65samples_cohort_v2.0.hg38.ReadsCount.rds",
+    "GermlineCNVPipeline.filtering_model": "s3://ultimagen-workflow-resources-us-east-1/filtering_models/cnv_filtering_model_v2.0.0.pkl",
+    "GermlineCNVPipeline.filtering_model_decision_threshold": 28,
     "GermlineCNVPipeline.cloud_provider_override": "aws",
-    "GermlineCNVPipeline.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.0.sh"
+    "GermlineCNVPipeline.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh"
 }

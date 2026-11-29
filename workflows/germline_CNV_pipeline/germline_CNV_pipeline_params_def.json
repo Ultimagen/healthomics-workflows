@@ -31,20 +31,32 @@
         "description": "Whether to save sample reads counts/cohort including sample/cnmops output data in hdf5 format (additionally to RDS format). Default is: False.",
         "optional": true
     },
+    "GermlineCNVPipeline.CnmopsCoverage.merged_loci_bed": {
+        "description": "Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given.",
+        "optional": true
+    },
+    "GermlineCNVPipeline.CnmopsCoverage.no_per_base": {
+        "description": "When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs.",
+        "optional": true
+    },
+    "GermlineCNVPipeline.DepthTrack.merged_loci_bed": {
+        "description": "Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given.",
+        "optional": true
+    },
+    "GermlineCNVPipeline.DepthTrack.per_base_bedgraph": {
+        "description": "Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false",
+        "optional": true
+    },
     "GermlineCNVPipeline.base_file_name": {
         "description": "Sample name",
         "optional": false
     },
-    "GermlineCNVPipeline.bed_graph": {
-        "description": "Previously calculated input bedGraph files holding the coverage per base (outputs with the sequencing data).",
-        "optional": false
-    },
     "GermlineCNVPipeline.chrX_name_override": {
-        "description": "Name of the X chromosome in the cohort reads count matrix, needed for the ploidy correction. By default derived from reference_genome ('X' for b37, 'chrX' otherwise)",
+        "description": "Name of the X chromosome. By default derived from reference_genome ('X' for b37, 'chrX' otherwise)",
         "optional": true
     },
     "GermlineCNVPipeline.chrY_name_override": {
-        "description": "Name of the Y chromosome in the cohort reads count matrix, needed for the ploidy correction. By default derived from reference_genome ('Y' for b37, 'chrY' otherwise)",
+        "description": "Name of the Y chromosome. By default derived from reference_genome ('Y' for b37, 'chrY' otherwise)",
         "optional": true
     },
     "GermlineCNVPipeline.cloud_provider_override": {
@@ -52,7 +64,7 @@
         "optional": true
     },
     "GermlineCNVPipeline.cnmops_mapq_override": {
-        "description": "Reads mapping-quality cutoff for coverage aggregation used in cn.mops, default value is 1",
+        "description": "Minimum mapping quality of the reads in the cn.mops coverage bedGraph, default value is 1",
         "optional": true
     },
     "GermlineCNVPipeline.cnmops_min_cnv_length_override": {
@@ -71,12 +83,8 @@
         "description": "Window length on which the read counts will be aggregated, default value is 1000",
         "optional": true
     },
-    "GermlineCNVPipeline.cnvpytor_window_length_override": {
-        "description": "Window length on which the read counts will be aggregated, default value is [500,2500]",
-        "optional": true
-    },
     "GermlineCNVPipeline.cohort_reads_count_matrix_override": {
-        "description": "GenomicRanges object of the cohort reads count matrix in rds file format. By default the cohort matching reference_genome is taken from the genome resources.",
+        "description": "cn.mops cohort reads count matrix (rds) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort",
         "optional": true
     },
     "GermlineCNVPipeline.create_md5_checksum_outputs": {
@@ -84,11 +92,19 @@
         "optional": true
     },
     "GermlineCNVPipeline.cushion_size": {
-        "description": "Cushion size around CNV breakpoints for split-read analysis and jump alignment analysis",
+        "description": "Cushion size around CNV breakpoints for split-read and discordant-pair analysis",
         "optional": false
     },
-    "GermlineCNVPipeline.disable_mod_cnv": {
-        "description": "whether to call moderate cnvs (Fold-Change~1.5 will be tagged as CN2.5 and Fold-Change~0.7 will be tagged as CN1.5). Default is: True",
+    "GermlineCNVPipeline.depth_annotation_override": {
+        "description": "Prebuilt reference annotation for the depth CNV caller (parquet from build_depth_annotation: GC, N, low-mappability and segdup fraction per 100 bp). Default: built in the run from the reference and the GIAB stratification BEDs",
+        "optional": true
+    },
+    "GermlineCNVPipeline.depth_calling_regions": {
+        "description": "Call CNVs only in these regions, e.g. [\"chr1:1-12950000\"] (1-based, inclusive) or [\"chr9\"], for an input that covers only part of the genome. By default the whole genome (autosomes, chrX and chrY) is called",
+        "optional": true
+    },
+    "GermlineCNVPipeline.enable_mod_cnv": {
+        "description": "With run_cnmops: also call moderate CNVs in cn.mops (fold change ~0.7 tagged as CN1.5, ~1.5 as CN2.5). Default is: true",
         "optional": true
     },
     "GermlineCNVPipeline.filtering_model": {
@@ -107,8 +123,16 @@
         "description": "Input sample BAI/CRAI index file",
         "optional": false
     },
+    "GermlineCNVPipeline.is_paired_end": {
+        "description": "Input reads are paired-end; adds discordant-pair CNV candidates (PairCnvCandidates)",
+        "optional": true
+    },
     "GermlineCNVPipeline.min_pair_span": {
         "description": "Minimum span (template length) of a discordant read pair for it to count as duplication or deletion evidence. Defaults to 800 in the tool",
+        "optional": true
+    },
+    "GermlineCNVPipeline.min_sv_length_to_integrate": {
+        "description": "Minimum length (bp) of the SV DEL / DUP calls merged with the CNV calls when sv_calls_vcf is given; shorter SV calls are kept unmerged. Default is 500, the minimum CNV call length",
         "optional": true
     },
     "GermlineCNVPipeline.monitoring_script_input": {
@@ -120,16 +144,24 @@
         "optional": true
     },
     "GermlineCNVPipeline.ploidy_file": {
-        "description": "X chromosome ploidy of the cohort and the additional sample. Each sample is represented on a number on a separate row. Ploidy of the default cohort can be found in the template. The last row corresponds to the sample being called. Genome independent.",
-        "optional": false
+        "description": "cn.mops ploidy file of the cohort plus this sample (plus_male / plus_female), required with run_cnmops",
+        "optional": true
     },
     "GermlineCNVPipeline.preemptible_tries_override": {
         "description": "preemptible_tries_override",
         "optional": true
     },
     "GermlineCNVPipeline.reference_genome": {
-        "description": "Genome type selector. Supported values are hg38, b37, hg38_nist_v3_with_decoy and hg38_no_alt. The reference files and the cn.mops cohort reads count matrix are taken from the genome resources accordingly",
+        "description": "Genome selector. Supported values are hg38, b37, hg38_nist_v3_with_decoy and hg38_no_alt. ",
         "optional": false
+    },
+    "GermlineCNVPipeline.run_cnmops": {
+        "description": "Also run cn.mops with the genome's cohort and add its calls as candidates, default false",
+        "optional": true
+    },
+    "GermlineCNVPipeline.sex_karyotype": {
+        "description": "Sex karyotype (XX, XY, XXY, XYY, X0, XXX, XXXY): one X makes chrX haploid, a Y makes chrY haploid, no Y leaves chrY not called. Default: inferred from depth; if ambiguous, chrX and chrY are not called",
+        "optional": true
     },
     "GermlineCNVPipeline.skip_figure_generation": {
         "description": "Skip CNV calls figure generation. Default is: False",

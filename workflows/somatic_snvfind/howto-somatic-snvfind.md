@@ -16,9 +16,6 @@ To speed up the process, both modes scatter the genome into regions, running the
 #### Required Files
 - **Tumor CRAM files** and their index files (supports multiple CRAMs per sample; all must share the same sample name)
 - **Normal CRAM files** and their index files (same requirements as tumor)
-- **Reference genome** files (FASTA, FAI, and DICT)
-- **Interval list** file defining genomic regions to process
-- **Tandem repeats reference file** (BED format)
 - **XGBoost model file** for somatic classification (`.json`)
 - **Tumor SingleReadSNV model** — a `SingleReadSNVModel` struct containing `model_metadata` and `model_fold_files`
 - **Normal SingleReadSNV model** — same struct as above, for the normal sample
@@ -28,14 +25,18 @@ To speed up the process, both modes scatter the genome into regions, running the
 
 #### Required Files
 - **Pre-existing somatic featuremap VCF** and its `.tbi` index
-- **Reference genome** files (FASTA, FAI, and DICT)
-- **Interval list** file defining genomic regions to process
-- **Tandem repeats reference file** (BED format)
 - **XGBoost model file** for somatic classification (`.json`)
 
 ### Reference Files
 
-The following reference files are publicly available:
+Every genome-dependent resource is selected by the `reference_genome` input (`hg38`, the default, or
+`hg38_nist_v3_with_decoy`) and resolved from the workflow's reference bundle — see
+[howto-custom-reference-genome.md](howto-custom-reference-genome.md). That covers the reference
+FASTA/FAI/DICT, the scatter `interval_list`, the `tandem_repeats_bed`, and the `annotation_files`
+struct (dbSNP, gnomAD and UG High Confidence Regions with their indices). Each can still be passed
+explicitly to override the bundle default.
+
+For `hg38` the bundle resolves to:
 
 ```
 gs://gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.fasta
@@ -48,6 +49,9 @@ s3://ultimagen-workflow-resources-us-east-1/hg38/v0/Homo_sapiens_assembly38.dict
 
 s3://ultimagen-workflow-resources-us-east-1/hg38/wgs_calling_regions.without_encode_blacklist.hg38.interval_list
 s3://ultimagen-workflow-resources-us-east-1/hg38/tandem_repeats.hg38.bed
+s3://ultimagen-workflow-resources-us-east-1/hg38/Homo_sapiens_assembly38.dbsnp138.bcf
+s3://ultimagen-workflow-resources-us-east-1/hg38/somatic/af-only-gnomad.hg38.bcf
+s3://ultimagen-workflow-resources-us-east-1/hg38/UG-High-Confidence-Regions/v3.1/ug_hcr.bed.gz
 ```
 
 ### Model Selection

@@ -64,7 +64,7 @@ import "tasks/general_tasks.wdl" as UGGeneralTasks
 
 workflow SingleCell {
     input {
-        String pipeline_version = "1.37.3" # !UnusedDeclaration
+        String pipeline_version = "1.38.0" # !UnusedDeclaration
 
         File input_file
         String base_file_name
@@ -114,8 +114,6 @@ workflow SingleCell {
         #@wv defined(trimmer_parameters) and not 'formats_description' in trimmer_parameters -> 'format' in trimmer_parameters
         ##@wv 'formats_description' in trimmer_parameters -> not('local_formats_description' in trimmer_parameters)
         ##@wv 'local_formats_description' in trimmer_parameters -> not('formats_description' in trimmer_parameters)
-        # validate that the user updated trimmer extra_args with the correct read_group of the sample
-        #@wv not("<!READ GROUP!>" in trimmer_parameters['extra_args'])
 
         # Sort checks
         #@wv 'sort' in steps and steps['sort'] -> defined(sorter_params)

@@ -85,6 +85,8 @@ Either when using the WDL or running as standalone, the following inputs are nee
 
   a. base_file_name - Sample's base file name / sample name, will be used in the output files' name
 
+  a2. reference_genome - genome selector, `hg38` (default) or `hg38_nist_v3_with_decoy`. It resolves the reference genome files and all of the region filters and databases listed below from the workflow's reference bundle (see howto-custom-reference-genome.md), so none of them has to be given explicitly. Each can still be passed to override the bundle default; the paths quoted below are the `hg38` defaults. Passing an empty list `[]` for one of the region filters disables that filter.
+
   b. include_regions - region/s to which the analysis will be limited, multiple regions would be intersected. Default:
     
     [
@@ -129,7 +131,7 @@ Either when using the WDL or running as standalone, the following inputs are nee
       "s3://ultimagen-workflow-resources-us-east-1/hg38/mrd/pon.version1.vcf.gz"
     ]
 
-  e. references - Reference genome. Default:
+  e. The reference genome itself comes from reference_genome (optionally overridden by the whole `references` struct). For `hg38` that is:
 
     {
       "ref_fasta": "gs://gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.fasta",

@@ -29,6 +29,7 @@ task ExtractCoverageOverCramByLoci {
 
         # Inputs:
         #     merged_loci_bed: A BED or Picard interval-list file containing loci for coverage extraction.
+        #     window_size: Instead of merged_loci_bed, coverage in fixed windows of this size over the genome.
         #     input_cram_bam: Input CRAM/BAM file containing read alignments.
         #     input_cram_bam_index: Index of respective CRAM/BAM file.
         #     base_file_name: Base string used to name output files.
@@ -37,14 +38,20 @@ task ExtractCoverageOverCramByLoci {
         #     docker: Docker image to use for task execution.
         #     memory_gb: Amount of memory to allocate for the task.
         #     cpus: Number of CPU cores to allocate for the task.
+        #     threads: Number of mosdepth BAM/CRAM decompression threads.
         #     preemptibles: Number of preemption retries.
+        #     no_address: Run without a public IP address (GCP).
+        #     fast_mode: Run mosdepth with --fast-mode (no CIGAR deletions, no mate-overlap correction).
+        #     per_base_bedgraph: Also write the per-base depth as a bedGraph without the zero-depth intervals.
         #     monitoring_script: Path to a script to monitor task execution.
 
         # Outputs:
         #     coverage_bed: A bed file containing coverage metrics for the specified loci.
         #     coverage_bed_index: Index of the coverage bed file.
+        #     per_base_bedgraph: Per-base depth bedGraph without zero-depth intervals (only with per_base_bedgraph).
         input {
-            File merged_loci_bed
+            File? merged_loci_bed
+            Int? window_size
             File input_cram_bam
             File input_cram_bam_index
             String base_file_name
@@ -53,8 +60,12 @@ task ExtractCoverageOverCramByLoci {
             String docker
             Int memory_gb
             Int cpus = 1
+            Int threads = 0
             Boolean no_per_base = false
             Int preemptibles
+            Boolean no_address = false
+            Boolean fast_mode = true
+            Boolean per_base_bedgraph = false
             File monitoring_script
         }
 
@@ -64,8 +75,38 @@ task ExtractCoverageOverCramByLoci {
                 type: "Int",
                 category: "param_optional"
             }
+            merged_loci_bed: {
+                help: "Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given.",
+                type: "File",
+                category: "param_optional"
+            }
+            window_size: {
+                help: "When given, coverage in fixed windows of this size over the genome (mosdepth --by <window_size>) instead of merged_loci_bed.",
+                type: "Int",
+                category: "param_optional"
+            }
+            threads: {
+                help: "Number of mosdepth BAM/CRAM decompression threads (mosdepth -t).",
+                type: "Int",
+                category: "param_optional"
+            }
             no_per_base: {
                 help: "When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs.",
+                type: "Boolean",
+                category: "param_optional"
+            }
+            no_address: {
+                help: "Run without a public IP address (GCP), default false",
+                type: "Boolean",
+                category: "param_optional"
+            }
+            fast_mode: {
+                help: "Run mosdepth with --fast-mode: CIGAR deletions are counted as covered and mate overlaps twice; default true",
+                type: "Boolean",
+                category: "param_optional"
+            }
+            per_base_bedgraph: {
+                help: "Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false",
                 type: "Boolean",
                 category: "param_optional"
             }
@@ -74,22 +115,36 @@ task ExtractCoverageOverCramByLoci {
         Int merged_loci_bed_size = ceil(size(merged_loci_bed, "GB"))
         Int reference_size = ceil(size(references.ref_fasta, "GB"))
         Int input_cram_bam_size = ceil(size(input_cram_bam, "GB"))
-        Int disk_size = ceil((2*merged_loci_bed_size) + reference_size + input_cram_bam_size) + 30  # Bed and reference sizes, plus 10GB overhead
+        # Bed, reference and CRAM sizes plus overhead; the per-base bedGraph (and mosdepth's per-base output) up to the CRAM size
+        Int disk_size = ceil((2*merged_loci_bed_size) + reference_size + (if per_base_bedgraph then 2 else 1) * input_cram_bam_size) + 30
         String no_per_base_arg = if no_per_base then "--no-per-base" else ""
+        String fast_mode_arg = if fast_mode then "--fast-mode" else ""
 
         command <<<
             set -xeo pipefail
             bash ~{monitoring_script} | tee monitoring.log >&2 &
 
-            echo "Extracting coverage from CRAM for the specified loci..."
-            if grep -q '^@' ~{merged_loci_bed}; then
-                grep -v '^@' ~{merged_loci_bed} | awk 'BEGIN {OFS="\t"} {print $1, $2 - 1, $3}' > loci.bed
+            if ~{defined(window_size)}; then
+                echo "Extracting coverage from CRAM in ~{window_size} bp windows..."
+                by=~{window_size}
             else
-                ln -s ~{merged_loci_bed} loci.bed
+                echo "Extracting coverage from CRAM for the specified loci..."
+                if grep -q '^@' ~{merged_loci_bed}; then
+                    grep -v '^@' ~{merged_loci_bed} | awk 'BEGIN {OFS="\t"} {print $1, $2 - 1, $3}' > loci.bed
+                else
+                    ln -s ~{merged_loci_bed} loci.bed
+                fi
+                by=loci.bed
             fi
 
-            mosdepth --by loci.bed -f ~{references.ref_fasta} -Q ~{mapping_quality_threshold} ~{no_per_base_arg} --fast-mode \
+            mosdepth -t ~{threads} --by $by -f ~{references.ref_fasta} -Q ~{mapping_quality_threshold} ~{no_per_base_arg} ~{fast_mode_arg} \
             ~{base_file_name} ~{input_cram_bam}
+
+            if ~{per_base_bedgraph}; then
+                # per-base depth without the zero-depth intervals (the form of the cn.mops cohort bedGraphs)
+                zcat ~{base_file_name}.per-base.bed.gz | awk '$4 > 0' | bgzip -@ ~{if threads > 0 then threads else 1} > ~{base_file_name}.bedGraph.gz
+                rm -f ~{base_file_name}.per-base.bed.gz ~{base_file_name}.per-base.bed.gz.csi
+            fi
 
             echo "Coverage extraction completed."
         >>>
@@ -98,6 +153,7 @@ task ExtractCoverageOverCramByLoci {
             File coverage_bed = "~{base_file_name}.regions.bed.gz"
             File coverage_bed_index = "~{base_file_name}.regions.bed.gz.csi"
             File mosdepth_summary = "~{base_file_name}.mosdepth.summary.txt"
+            File? per_base_bedgraph_file = "~{base_file_name}.bedGraph.gz"
         }
 
         runtime {
@@ -106,6 +162,7 @@ task ExtractCoverageOverCramByLoci {
             memory: "~{memory_gb} GB"
             disks: "local-disk " + ceil(disk_size) + " HDD"
             docker: docker
+            noAddress: no_address
         }
 }
 

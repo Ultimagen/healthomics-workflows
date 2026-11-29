@@ -46,17 +46,19 @@ The workflow uses multiple Docker images:
 
 1. **PyPGx Docker:**
    ```
-   ultimagenomics/ugbio_pypgx:0.27.0-r2
+   ultimagenomics/ugbio_pypgx:1.36.0
    ```
 
 2. **Efficient DV Dockers:**
    
    a) **make_examples Docker:**
+   
    ```
-  ultimagenomics/make_examples
+   ultimagenomics/make_examples
    ```
    
    b) **call_variants Docker:**
+   
    ```
    ultimagenomics/make_examples
    ```

@@ -9,25 +9,10 @@ The SomaticSNVfind workflow performs somatic variant calling, producing an annot
         <i>String </i> &mdash;
          Sample name <br />
 </p>
-<p name="SomaticSNVfind.references">
-        <b>SomaticSNVfind.references</b><br />
-        <i>References </i> &mdash;
-         Input reference genome file, index file and dict. <br />
-</p>
-<p name="SomaticSNVfind.interval_list">
-        <b>SomaticSNVfind.interval_list</b><br />
-        <i>File </i> &mdash;
-         Input interval list file for scattering. <br />
-</p>
 <p name="SomaticSNVfind.num_shards">
         <b>SomaticSNVfind.num_shards</b><br />
         <i>Int </i> &mdash;
          Number of shards for splitting the interval list. <br />
-</p>
-<p name="SomaticSNVfind.tandem_repeats_bed">
-        <b>SomaticSNVfind.tandem_repeats_bed</b><br />
-        <i>File </i> &mdash;
-         Reference tandem repeats file. <br />
 </p>
 <p name="SomaticSNVfind.xgb_model">
         <b>SomaticSNVfind.xgb_model</b><br />
@@ -36,6 +21,11 @@ The SomaticSNVfind workflow performs somatic variant calling, producing an annot
 </p>
 
 ### Optional inputs
+<p name="SomaticSNVfind.reference_genome">
+        <b>SomaticSNVfind.reference_genome</b><br />
+        <i>String </i> &mdash;
+         Genome type selector, determines the reference genome and the genome-dependent annotation and interval resources. Supported values: hg38, hg38_nist_v3_with_decoy. <br />
+</p>
 <p name="SomaticSNVfind.xgb_proba_threshold">
         <b>SomaticSNVfind.xgb_proba_threshold</b><br />
         <i>Float </i> &mdash;
@@ -86,11 +76,6 @@ The SomaticSNVfind workflow performs somatic variant calling, producing an annot
         <i>Int? </i> &mdash;
          Override memory in GB for the CreateFeatureMap task, default: 2 (GiB). If an out of memory error occurs in the CreateFeatureMap task, try increasing this value, e.g. double it. <br />
 </p>
-<p name="SomaticSNVfind.annotation_files">
-        <b>SomaticSNVfind.annotation_files</b><br />
-        <i>FeaturemapAnnotationFiles? </i> &mdash;
-         Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices. Required for full pipeline mode. <br />
-</p>
 <p name="SomaticSNVfind.input_somatic_snvfind_vcf">
         <b>SomaticSNVfind.input_somatic_snvfind_vcf</b><br />
         <i>File? </i> &mdash;
@@ -100,6 +85,28 @@ The SomaticSNVfind workflow performs somatic variant calling, producing an annot
         <b>SomaticSNVfind.input_somatic_snvfind_vcf_index</b><br />
         <i>File? </i> &mdash;
          Index file for pre-existing somatic featuremap VCF. Required when input_somatic_snvfind_vcf is provided. <br />
+</p>
+
+### Optional reference files
+<p name="SomaticSNVfind.references">
+        <b>SomaticSNVfind.references</b><br />
+        <i>References? </i> &mdash;
+         (Optional) Reference files: fasta, fai and dict. Defaults to the reference of reference_genome. <br />
+</p>
+<p name="SomaticSNVfind.interval_list">
+        <b>SomaticSNVfind.interval_list</b><br />
+        <i>File? </i> &mdash;
+         (Optional) Interval list file the genome is scattered over. Defaults to the scatter interval list of reference_genome. <br />
+</p>
+<p name="SomaticSNVfind.tandem_repeats_bed">
+        <b>SomaticSNVfind.tandem_repeats_bed</b><br />
+        <i>File? </i> &mdash;
+         (Optional) Reference tandem repeats file. Defaults to the tandem repeats BED of reference_genome. <br />
+</p>
+<p name="SomaticSNVfind.annotation_files">
+        <b>SomaticSNVfind.annotation_files</b><br />
+        <i>FeaturemapAnnotationFiles? </i> &mdash;
+         (Optional) Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices. Defaults to the resources of reference_genome; provide this to override the whole set. <br />
 </p>
 </details>
 

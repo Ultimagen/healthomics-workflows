@@ -484,12 +484,14 @@ task AlignWithUA {
         String output_bam_basename
         File ua_index
         File? ref_alt
+        File? reference_fasta
+        File? reference_fasta_index  # linked next to reference_fasta: samtools cannot build it in a read-only input dir
         Boolean use_v_aware_alignment
         File? v_aware_vcf
         String? extra_args
         Boolean is_paired_end
         File monitoring_script
-        Int disk_size = ceil(size(ua_index, "GB") + 3*size(input_bams, "GB") + 20 + size(v_aware_vcf,"GB") + 2*size(cache_tarball, "GB"))
+        Int disk_size = ceil(size(ua_index, "GB") + 3*size(input_bams, "GB") + 20 + size(v_aware_vcf,"GB") + 2*size(cache_tarball, "GB") + size(reference_fasta, "GB"))
         Int preemptible_tries
         Boolean no_address
         String ua_docker
@@ -499,6 +501,7 @@ task AlignWithUA {
 
     Int preemptible_tries_final = if (size(input_bams, "GB") < 250) then preemptible_tries else 0
     Boolean defined_cache_tarball = defined(cache_tarball)
+    String reference_fasta_base = if defined(reference_fasta) then basename(select_first([reference_fasta])) else ""
     command <<<
     set -exuo pipefail
     bash ~{monitoring_script} | tee monitoring.log >&2 &
@@ -514,7 +517,16 @@ task AlignWithUA {
     # for compatibility with the old image where ua was in /ua/ua and not in PATH
     export PATH=$PATH:/ua
 
-    samtools merge -@ ~{cpu} -c -O SAM /dev/stdout ~{true="-n" false="" is_paired_end} ~{sep=" " input_bams} | \
+    # samtools needs the .fai next to the FASTA to decode CRAM; the inputs may land in separate read-only directories
+    REFERENCE_ARG=""
+    if [[ -n "~{reference_fasta_base}" ]]; then
+        mkdir -p reference_folder
+        ln -s ~{default='' reference_fasta} reference_folder/~{reference_fasta_base}
+        ~{if defined(reference_fasta_index) then "ln -s " + select_first([reference_fasta_index]) + " reference_folder/" + reference_fasta_base + ".fai" else ""}
+        REFERENCE_ARG="--reference reference_folder/~{reference_fasta_base}"
+    fi
+
+    samtools merge -@ ~{cpu} -c -O SAM ${REFERENCE_ARG} /dev/stdout ~{true="-n" false="" is_paired_end} ~{sep=" " input_bams} | \
     ua \
         --index ~{ua_index} \
         --align true \
@@ -539,7 +551,6 @@ task AlignWithUA {
         disks: "local-disk " + disk_size + " HDD"
         docker: ua_docker
         noAddress: no_address
-        maxRetries: 1
     }
 
     output {

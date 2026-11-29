@@ -29,7 +29,7 @@ Pipeline for trimming, aligning and sorting Ultima data in a fast, cost-effectiv
 <p name="TrimAlignSort.ref_fastas_cram">
         <b>TrimAlignSort.ref_fastas_cram</b><br />
         <i>Array[File]? </i> &mdash;
-         List of references for CreateReferenceCache task. Optional - if not provided, cache_tarball will not be created. <br />
+         List of references for CreateReferenceCache task. Optional - if not provided, the pre-made reference cache from globals (reference_cache_tarball) is used. <br />
 </p>
 <p name="TrimAlignSort.reference_genome">
         <b>TrimAlignSort.reference_genome</b><br />

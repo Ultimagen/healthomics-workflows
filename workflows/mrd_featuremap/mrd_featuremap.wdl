@@ -31,10 +31,11 @@ import "tasks/general_tasks.wdl" as UGGeneralTasks
 import "tasks/mrd.wdl" as UGMrdTasks
 import "tasks/structs.wdl" as Structs  # !UnusedImport
 import "tasks/globals.wdl" as Globals
+import "tasks/genome_resources.wdl" as GenomeResourcesLib
 
 workflow MRDFeatureMap {
     input {
-        String pipeline_version = "1.37.3" # !UnusedDeclaration
+        String pipeline_version = "1.38.0" # !UnusedDeclaration
         String base_file_name
         # Outputs from single_read_snv.wdl (cfDNA sample)
         File cfdna_featuremap
@@ -49,10 +50,12 @@ workflow MRDFeatureMap {
         Array[File]? external_control_signatures
         # filter signatures
         String? bcftools_extra_args
-        Array[File] include_regions
-        Array[File] exclude_regions_bed = []
-        Array[File] exclude_regions_vcf = []
-        Array[File] exclude_regions_vcf_indices = []
+        # Region filters. All four default to the resources of reference_genome; they are declared
+        # without a WDL default so that an explicit [] still means "no filtering of this kind".
+        Array[File]? include_regions
+        Array[File]? exclude_regions_bed
+        Array[File]? exclude_regions_vcf
+        Array[File]? exclude_regions_vcf_indices
         # diluent germline vcfs
         Array[File]? diluent_germline_vcfs
         # final-analysis-level filters
@@ -65,8 +68,10 @@ workflow MRDFeatureMap {
         Int? override_memory_gb_FeatureMapIntersect
         Int? override_memory_gb_MrdDataAnalysis
 
-        References references
-        
+        String reference_genome = "hg38"
+        # Whole-struct override for the reference; defaults to the resources of reference_genome.
+        References? references
+
         Int? preemptible_tries
         Boolean? no_address_override
         # Used for running on other clouds (aws)
@@ -87,26 +92,31 @@ workflow MRDFeatureMap {
         # signatures
         #@wv defined(external_matched_signature) or defined(external_control_signatures)
         #@wv defined(external_control_signatures) -> len(external_control_signatures) > 0
-        #@wv defined(snv_database) <-> defined(n_synthetic_signatures)
-        #@wv defined(snv_database) -> suffix(snv_database) == '.vcf' or suffix(prefix(snv_database)) == '.vcf'
+        # snv_database only matters when synthetic control signatures are requested; when
+        # n_synthetic_signatures > 0 and snv_database is left out it defaults to reference_genome's.
+        #@wv defined(snv_database) -> defined(n_synthetic_signatures)
 
-        # references
-        #@wv suffix(references['ref_fasta']) in {'.fasta', '.fa'}
-        #@wv suffix(references['ref_dict']) == '.dict'
-        #@wv suffix(references['ref_fasta_index']) == '.fai'
-        #@wv prefix(references['ref_fasta_index']) == references['ref_fasta']
+        # reference genome
+        #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy"}
+        #@wv defined(references) -> len(references) == 3
+        #@wv defined(references) -> suffix(references['ref_fasta']) in {'.fasta', '.fa'}
+        #@wv defined(references) -> suffix(references['ref_dict']) == '.dict'
+        #@wv defined(references) -> suffix(references['ref_fasta_index']) == '.fai'
+        #@wv defined(references) -> prefix(references['ref_fasta_index']) == references['ref_fasta']
 
         # input suffixes
         #@wv prefix(basename(cfdna_cram_bam_index)) == basename(cfdna_cram_bam)
         #@wv suffix(cfdna_cram_bam) in {'.bam', '.cram'}
         #@wv suffix(cfdna_cram_bam_index) in {'.bai', '.crai'}
-        #@wv suffix(include_regions) <= {'.bed', '.gz'}
-        #@wv suffix(exclude_regions_bed) <= {'.bed', '.gz'}
-        #@wv suffix(exclude_regions_vcf) <= {'.vcf', '.vcf.gz', '.gz'}
-        #@wv suffix(exclude_regions_vcf_indices) <= {'.tbi'}
-        #@wv len(exclude_regions_vcf) == len(exclude_regions_vcf_indices)
-        #@wv suffix(snv_database) in {'.gz'}
-        #@wv suffix(prefix(snv_database)) in {'.vcf', '.vcf.gz'}
+        #@wv defined(include_regions) -> suffix(include_regions) <= {'.bed', '.gz'}
+        #@wv defined(exclude_regions_bed) -> suffix(exclude_regions_bed) <= {'.bed', '.gz'}
+        #@wv defined(exclude_regions_vcf) -> suffix(exclude_regions_vcf) <= {'.vcf', '.vcf.gz', '.gz'}
+        #@wv defined(exclude_regions_vcf_indices) -> suffix(exclude_regions_vcf_indices) <= {'.tbi'}
+        #@wv defined(exclude_regions_vcf_indices) -> defined(exclude_regions_vcf)
+        #@wv defined(exclude_regions_vcf) and len(exclude_regions_vcf) > 0 -> defined(exclude_regions_vcf_indices)
+        #@wv defined(exclude_regions_vcf) and defined(exclude_regions_vcf_indices) -> len(exclude_regions_vcf) == len(exclude_regions_vcf_indices)
+        #@wv defined(snv_database) -> suffix(snv_database) in {'.gz'}
+        #@wv defined(snv_database) -> suffix(prefix(snv_database)) in {'.vcf', '.vcf.gz'}
         #@wv suffix(featuremap_df_file) in {'.parquet'}
         ##@wv defined(diluent_germline_vcfs) and len(diluent_germline_vcfs)>0 -> suffix(diluent_germline_vcfs) <= {'.vcf', '.vcf.gz'}
     }
@@ -195,22 +205,22 @@ workflow MRDFeatureMap {
           category: "input_required"
       }
       include_regions: {
-          help: "Genomic regions to include in the analysis, bed files are accepted",
+          help: "(Optional) Genomic regions to include in the analysis, bed files are accepted. Defaults to the UG High Confidence Regions of reference_genome. Pass an empty list to disable.",
           type: "Array[File]",
-          category: "ref_required"
+          category: "ref_optional"
       }
       exclude_regions_bed: {
-          help: "BED regions to exclude from the analysis (position-based filtering)",
+          help: "(Optional) BED regions to exclude from the analysis (position-based filtering). Defaults to the MRD blacklist of reference_genome. Pass an empty list to disable.",
           type: "Array[File]",
           category: "ref_optional"
       }
       exclude_regions_vcf: {
-          help: "VCF files to exclude from signatures by exact locus and alt allele (e.g. dbSNP, GNOMAD, panel-of-normals). Must be bgzipped and tabix-indexed.",
+          help: "(Optional) VCFs (bgzipped, tabix-indexed) to exclude from signatures by exact locus and alt allele. Defaults to the gnomAD common SNPs, dbSNP SNPs and panel of normals of reference_genome. Pass an empty list to disable.",
           type: "Array[File]",
           category: "ref_optional"
       }
       exclude_regions_vcf_indices: {
-          help: "Respective tabix indices for exclude_regions_vcf (same order).",
+          help: "(Optional) Respective tabix indices for exclude_regions_vcf (same order). Required whenever exclude_regions_vcf is a non-empty list; must be omitted when exclude_regions_vcf is omitted (the genome's default indices are used then).",
           type: "Array[File]",
           category: "ref_optional"
       }
@@ -220,14 +230,14 @@ workflow MRDFeatureMap {
           category: "input_optional"
       }
       mrd_analysis_params: {
-          help: "MRD analysis params. Required: signature_filter_query, read_filter_query. Optional: mrd_detection_fpr, lod_fpr, lod_recall, thresh_noise_lq_reads, thresh_noise_hq_exemption, thresh_multi_read_pvalue.",
+          help: "MRD analysis params. Required: signature_filter_query, read_filter_query. Optional: mrd_detection_fpr, lod_fpr, lod_recall, thresh_noise_lq_reads, thresh_multi_read_pvalue, multi_read_skip_min_vaf, multi_read_skip_min_supported_fraction.",
           type: "MrdAnalysisParams",
           category: "input_required"
       }
       snv_database: {
-          help: "Somatic mutation database to use for generating control signatures",
+          help: "(Optional) Somatic mutation database to use for generating control signatures. Defaults to the somatic mutation database of reference_genome when n_synthetic_signatures > 0.",
           type: "File",
-          category: "input_optional"
+          category: "ref_optional"
       }
       n_synthetic_signatures: {
           help: "Number of synthetic signatures to generate from the somatic mutation database. Set to 0 to disable generation of control signatures from the database.",
@@ -245,7 +255,7 @@ workflow MRDFeatureMap {
         category: "input_optional"
       }
       override_memory_gb_MrdDataAnalysis: {
-        help: "Override memory in GB for the MrdDataAnalysis (report generation) task, default: 16 (GiB). If an out of memory error occurs in the MrdDataAnalysis task, try increasing this value, e.g. double it.",
+        help: "Override memory in GB for the MrdDataAnalysis (report generation) task. Default: 16 (GiB), or 32 (GiB) if the intersected parquet files total over 30 MB. On out of memory errors, increase this value, e.g. double it.",
         type: "Int",
         category: "input_optional"
       }
@@ -259,10 +269,15 @@ workflow MRDFeatureMap {
           type: "File",
           category: "input_optional"
       }
+      reference_genome: {
+          help: "Genome type selector, determines the reference genome and the genome-dependent region filters and somatic mutation database. Supported values: hg38, hg38_nist_v3_with_decoy.",
+          type: "String",
+          category: "input_optional"
+      }
       references: {
-          help: "Reference files: fasta, dict and fai, recommended value set in the template",
+          help: "(Optional) Reference files: fasta, fai and dict. Defaults to the reference of reference_genome.",
           type: "References",
-          category: "ref_required"
+          category: "ref_optional"
       }
       features_dataframe: {
           help: "Parquet file of the FeatureMap dataframe after intersection with the matched and control signatures",
@@ -356,11 +371,41 @@ workflow MRDFeatureMap {
   call Globals.Globals as Globals
   GlobalVariables global = Globals.global_dockers
 
+  call GenomeResourcesLib.GenomeResourcesWorkflow as GenomeResources
+
+  References references_ = select_first([references, object {
+    ref_fasta: GenomeResources.resources[reference_genome].ref_fasta,
+    ref_fasta_index: GenomeResources.resources[reference_genome].ref_fasta_index,
+    ref_dict: GenomeResources.resources[reference_genome].ref_dict
+  }])
+
+  # Region filters default to the resources of reference_genome. Declaring the inputs without a WDL
+  # default keeps an explicitly passed [] meaningful ("do not filter"), which some tests rely on.
+  Array[File] include_regions_ = select_first([include_regions, [GenomeResources.resources[reference_genome].mrd_include_regions]])
+  Array[File] exclude_regions_bed_ = select_first([exclude_regions_bed, [GenomeResources.resources[reference_genome].mrd_blacklist]])
+  Array[File] exclude_regions_vcf_ = select_first([exclude_regions_vcf, [
+    GenomeResources.resources[reference_genome].mrd_exclude_gnomad_snps,
+    GenomeResources.resources[reference_genome].mrd_exclude_dbsnp_snps,
+    GenomeResources.resources[reference_genome].mrd_pon
+  ]])
+  # The default indices belong to the default VCFs: once exclude_regions_vcf is given (even as []),
+  # only the indices passed alongside it are used.
+  Array[File] exclude_regions_vcf_indices_ = if defined(exclude_regions_vcf) then select_first([exclude_regions_vcf_indices, []]) else [
+    GenomeResources.resources[reference_genome].mrd_exclude_gnomad_snps_index,
+    GenomeResources.resources[reference_genome].mrd_exclude_dbsnp_snps_index,
+    GenomeResources.resources[reference_genome].mrd_pon_index
+  ]
+
   Boolean defined_external_matched_signature = defined(external_matched_signature)
   Boolean defined_external_control_signatures = defined(external_control_signatures)
-  Boolean defined_somatic_snv_database = defined(snv_database) && (select_first([n_synthetic_signatures]) > 0)
+  # The somatic database is only read when synthetic control signatures are requested, so it is
+  # resolved from reference_genome only in that case.
+  Boolean defined_somatic_snv_database = select_first([n_synthetic_signatures, 0]) > 0
+  if (defined_somatic_snv_database) {
+    File snv_database_ = select_first([snv_database, GenomeResources.resources[reference_genome].mrd_snv_database])
+  }
   Boolean defined_diluent_germline_vcfs = defined(diluent_germline_vcfs)
-  Boolean has_exclude_regions_vcf = length(exclude_regions_vcf) > 0
+  Boolean has_exclude_regions_vcf = length(exclude_regions_vcf_) > 0
   File monitoring_script = select_first([monitoring_script_input, global.monitoring_script])
 
   # Part 1 - Filter signatures
@@ -371,7 +416,7 @@ workflow MRDFeatureMap {
       call UGMrdTasks.PadVcf as PadDiluentVcf {
         input:
           input_vcf = vcf_path,
-          ref_fai = references.ref_fasta_index,
+          ref_fai = references_.ref_fasta_index,
           pad_size = 2,
           docker = global.ugbio_core_docker,
           preemptible_tries = preemptibles,
@@ -381,7 +426,7 @@ workflow MRDFeatureMap {
   }
 
   if (defined_external_matched_signature) {
-    Array[Array[File]] matched_exclude_regions_array = select_all([exclude_regions_bed, PadDiluentVcf.padded_bed])
+    Array[Array[File]] matched_exclude_regions_array = select_all([exclude_regions_bed_, PadDiluentVcf.padded_bed])
     Array[File] matched_exclude_regions = flatten(matched_exclude_regions_array)
     call UGGeneralTasks.FilterVcfWithBcftools as FilterMatched {
       input:
@@ -389,7 +434,7 @@ workflow MRDFeatureMap {
         docker = global.bcftools_docker,
         bcftools_extra_args = bcftools_extra_args,
         exclude_regions = matched_exclude_regions,
-        include_regions = include_regions,
+        include_regions = include_regions_,
         preemptible_tries = preemptibles,
         monitoring_script = monitoring_script, #!FileCoercion
     }
@@ -398,8 +443,8 @@ workflow MRDFeatureMap {
         input:
           signature_vcf = FilterMatched.output_vcf,
           signature_vcf_index = FilterMatched.output_vcf_index,
-          exclude_vcfs = exclude_regions_vcf,
-          exclude_vcf_indices = exclude_regions_vcf_indices,
+          exclude_vcfs = exclude_regions_vcf_,
+          exclude_vcf_indices = exclude_regions_vcf_indices_,
           docker = global.bcftools_docker,
           preemptible_tries = preemptibles,
           monitoring_script = monitoring_script,
@@ -410,7 +455,7 @@ workflow MRDFeatureMap {
   }
 
   # for the external and db controls, exclude the regions from the matched signatures
-  Array[Array[File]] control_exclude_regions_array = select_all([exclude_regions_bed, select_all([external_matched_signature]), PadDiluentVcf.padded_bed])
+  Array[Array[File]] control_exclude_regions_array = select_all([exclude_regions_bed_, select_all([external_matched_signature]), PadDiluentVcf.padded_bed])
   Array[File] control_exclude_regions = flatten(control_exclude_regions_array)
   if (defined_external_control_signatures) {
     Array[File] external_control_signatures_array = select_first([external_control_signatures,])
@@ -421,7 +466,7 @@ workflow MRDFeatureMap {
           docker = global.bcftools_docker,
           bcftools_extra_args = bcftools_extra_args,
           exclude_regions = control_exclude_regions,
-          include_regions = include_regions,
+          include_regions = include_regions_,
           preemptible_tries = preemptibles,
           monitoring_script = monitoring_script, #!FileCoercion
       }
@@ -430,8 +475,8 @@ workflow MRDFeatureMap {
           input:
             signature_vcf = FilterControlSignatures.output_vcf,
             signature_vcf_index = FilterControlSignatures.output_vcf_index,
-            exclude_vcfs = exclude_regions_vcf,
-            exclude_vcf_indices = exclude_regions_vcf_indices,
+            exclude_vcfs = exclude_regions_vcf_,
+            exclude_vcf_indices = exclude_regions_vcf_indices_,
             docker = global.bcftools_docker,
             preemptible_tries = preemptibles,
             monitoring_script = monitoring_script,
@@ -445,10 +490,10 @@ workflow MRDFeatureMap {
   if (defined_somatic_snv_database) {
     call UGGeneralTasks.FilterVcfWithBcftools as FilterDb {
       input:
-        input_vcf = select_first([snv_database]),
+        input_vcf = select_first([snv_database_]),
         docker = global.bcftools_docker,
         exclude_regions = control_exclude_regions,
-        include_regions = include_regions,
+        include_regions = include_regions_,
         preemptible_tries = preemptibles,
         monitoring_script = monitoring_script, #!FileCoercion
     }
@@ -459,8 +504,8 @@ workflow MRDFeatureMap {
         input:
           signature_vcf = FilterDb.output_vcf,
           signature_vcf_index = FilterDb.output_vcf_index,
-          exclude_vcfs = exclude_regions_vcf,
-          exclude_vcf_indices = exclude_regions_vcf_indices,
+          exclude_vcfs = exclude_regions_vcf_,
+          exclude_vcf_indices = exclude_regions_vcf_indices_,
           docker = global.bcftools_docker,
           preemptible_tries = preemptibles,
           monitoring_script = monitoring_script,
@@ -477,11 +522,11 @@ workflow MRDFeatureMap {
         signature_file = filtered_signature_file,
         snv_database = db_filtered_vcf,
         n_synthetic_signatures = select_first([n_synthetic_signatures]),
-        ref_fasta = references.ref_fasta,
-        ref_fasta_index = references.ref_fasta_index,
-        ref_dict = references.ref_dict,
+        ref_fasta = references_.ref_fasta,
+        ref_fasta_index = references_.ref_fasta_index,
+        ref_dict = references_.ref_dict,
         docker = global.ugbio_mrd_docker,
-        disk_size = 2 * (size(snv_database, "GB") + size(db_filtered_vcf, "GB")) + 10,
+        disk_size = 2 * (size(snv_database_, "GB") + size(db_filtered_vcf, "GB")) + 10,
         memory_gb = 8,
         cpus = 2,
         monitoring_script = monitoring_script #!FileCoercion
@@ -494,7 +539,6 @@ workflow MRDFeatureMap {
   # Part 2 - Collect coverage over signatures
   Array[File] all_vcf_files = flatten([select_all([matched_filtered_vcf_file]), select_first([filtered_external_control_signatures, []]), select_first([filtered_db_control_signatures, []])])
   Int memory_extract_coverage = select_first([override_memory_gb_ExtractCoverageOverVcfFiles, 8])
-  Int memory_mrd_report = select_first([override_memory_gb_MrdDataAnalysis, 16])
 
   call UGMrdTasks.MergeVcfsIntoBed as MergeVcfsIntoBed {
     input:
@@ -514,7 +558,7 @@ workflow MRDFeatureMap {
       input_cram_bam_index = cfdna_cram_bam_index,
       base_file_name = base_file_name,
       mapping_quality_threshold = 0,
-      references = references,
+      references = references_,
       docker = global.mosdepth_docker,
       memory_gb = memory_extract_coverage,
       cpus = 2,
@@ -579,6 +623,10 @@ workflow MRDFeatureMap {
   }
 
   Array[File] intersected_featuremaps_parquet_all = flatten([select_all([FeatureMapIntersectMatched.intersected_featuremap_parquet]), FeatureMapIntersectControl.intersected_featuremap_parquet, FeatureMapIntersectDb.intersected_featuremap_parquet])
+  # Report-generation memory grows with the number of supporting reads: tasks with < 30 MB of intersected parquet peaked at 7 GiB,
+  # while a ~1M-read sample (53 MB) needed ~15 GiB.
+  Float intersected_parquet_size_mb = size(intersected_featuremaps_parquet_all, "MB")
+  Int memory_mrd_report = select_first([override_memory_gb_MrdDataAnalysis, if intersected_parquet_size_mb > 30 then 32 else 16])
   Array[File] intersected_featuremaps_all = flatten([select_all([FeatureMapIntersectMatched.intersected_featuremap]), FeatureMapIntersectControl.intersected_featuremap, FeatureMapIntersectDb.intersected_featuremap])
   Array[File] intersected_featuremaps_indices_all = flatten([select_all([FeatureMapIntersectMatched.intersected_featuremap_index]), FeatureMapIntersectControl.intersected_featuremap_index, FeatureMapIntersectDb.intersected_featuremap_index])
 
@@ -593,9 +641,9 @@ workflow MRDFeatureMap {
         exact_alt_funnel_jsons = [FilterMatchedOnExactAltAllele.exact_alt_funnel_json],
         intersection_funnel_jsons = matched_intersection_funnels,
         bcftools_extra_args = bcftools_extra_args,
-        include_region_names = include_regions,
+        include_region_names = include_regions_,
         exclude_region_names = matched_exclude_regions,
-        exact_alt_region_names = exclude_regions_vcf,
+        exact_alt_region_names = exclude_regions_vcf_,
         docker = global.ugbio_mrd_docker,
     }
   }

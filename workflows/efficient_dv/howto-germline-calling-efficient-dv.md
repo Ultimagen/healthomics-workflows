@@ -35,9 +35,9 @@ s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/v2.0/
 ```
 For paired-end (PE) WGS data use:
 ```
-gs://concordanz/deepvariant/model/germline/wgs/pe/v1.2/ultimagen-germline-wgs-pe-v1.2.gpu-ens.onnx
+gs://concordanz/deepvariant/model/germline/wgs/pe/v1.3/ultimagen-germline-wgs-pe-v1.3.gpu-ens.onnx
 or
-s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/pe/v1.2/ultimagen-germline-wgs-pe-v1.2.gpu-ens.onnx
+s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/pe/v1.3/ultimagen-germline-wgs-pe-v1.3.gpu-ens.onnx
 ```
 
 **NOTE:** the exact model may differ between use-cases, we recommend consulting with the parameters templates provided to find the exact model
@@ -48,9 +48,9 @@ The Efficient DV analysis pipeline is split into two docker images:
 
 1. `make_examples` docker - contains binaries for the make_examples and post_process steps. Can be found in:
 ```
-us-central1-docker.pkg.dev/ganymede-331016/ultimagen/make_examples:3.5.0
+us-central1-docker.pkg.dev/ganymede-331016/ultimagen/make_examples:3.6.1
 or
-ultimagenomics/make_examples:3.5.0
+ultimagenomics/make_examples:3.6.1
 ```
 2. `call_variants` docker - contains the binaries for the call_variants step. Can be found in:
 ```
@@ -391,6 +391,60 @@ s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/segdup_1.
 **post_process** is run with the same command as above.
 
 **Interpreting the output.** EfficientDV genotypes diploid, so a homoplasmic mitochondrial allele is reported as `0/1` with an allele fraction close to 1.0. Assess heteroplasmy from the allele fraction rather than the genotype: it is the `FORMAT/VAF` field ("Variant allele fractions", one value per ALT allele).
+
+### Calling variants in paired-end (PE) data
+
+Paired-end WGS data is called with the PE model (see [Input files](#input-files)). The model uses haplotype data from pangenomes, so the workflow is the one described in [Workflow That Includes Haplotype Data from Pangenomes](#workflow-that-includes-haplotype-data-from-pangenomes), with the following settings.
+
+**Haplotypes.** Sample 8 haplotypes per sample, as described in [howto-haplotype-sampling.md](howto-haplotype-sampling.md), and align them to the same reference used for calling.
+
+**make_examples** is run with the haplotypes, extra quality channels and haplotype-supported candidates:
+
+```bash
+tool \
+  --input input_reads.cram \
+  --cram-index input_reads.cram.crai \
+  --bed interval001.bed \
+  --output 001 \
+  --reference Homo_sapiens_assembly38.fasta \
+  --min-base-quality 0 \
+  --min-mapq 0 \
+  --active-areas-min-base-quality 5 \
+  --cgp-min-count-snps 2 \
+  --cgp-min-count-hmer-indels 2 \
+  --cgp-min-count-non-hmer-indels 2 \
+  --cgp-min-fraction-snps 0.12 \
+  --cgp-min-fraction-hmer-indels 0.12 \
+  --cgp-min-fraction-non-hmer-indels 0.06 \
+  --cgp-min-fraction-single-strand-non-snps 0.15 \
+  --cgp-min-hmer-plus-one-candidate 7 \
+  --max-reads-per-region 1500 \
+  --assembly-min-base-quality 0 \
+  --prioritize-high-quality-reads \
+  --trim-soft-clips \
+  --optimal-coverages 70 \
+  --median-coverage <median_coverage> \
+  --cycle-examples-min 100000 \
+  --add-ins-size-channel \
+  --channels hmer_deletion_quality,hmer_insertion_quality,non_hmer_insertion_quality \
+  --max-ins-size 50 \
+  --exp-pangenome-haps haplotypes.cram \
+  --haps-height 16 \
+  --haps-candidate-min-haps 1 \
+  --haps-sw-params 10,-128,-30,-30,-5
+```
+
+These arguments must match the model:
+- `--channels` adds the hmer deletion, hmer insertion and non-hmer insertion quality channels to the image, and `--max-ins-size 50` sets the insertion length at which the insertion size channel saturates.
+- `--haps-height 16` reserves 16 image rows for the haplotypes (twice the number of haplotypes).
+- `--haps-candidate-min-haps 1` keeps an allele that was rejected by the `--cgp-min-count-*` / `--cgp-min-fraction-*` thresholds when at least one haplotype spells it exactly and at least one read supports it.
+- `--haps-sw-params` sets the Smith-Waterman scoring parameters used to align the haplotypes in the region.
+
+Duplicate reads are not used (no `--keep-duplicates`), and `--single-strand-filter` is not applied.
+
+**call_variants** is run with the same command as above, with the PE model.
+
+**post_process** is run with the same command as above.
 
 ### Legacy models
 

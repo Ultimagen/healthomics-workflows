@@ -247,12 +247,19 @@ Naming convention - Curly braces denote variable names as passed to / produced b
 - `{input_cram_bam}`, `{input_cram_bam_index}`
 - `{sorter_json_stats_file}` (provides coverage & total aligned bases)
 - `{base_file_name}`
-- `{references.ref_fasta}`, `{references.ref_fasta_index}`, `{references.ref_dict}`
+- `{reference_genome}` — genome selector, `hg38` (default) or `hg38_nist_v3_with_decoy`. It resolves
+  the reference FASTA/index/dict, the training and scatter interval lists, the FeatureMap BED, the
+  reference trinucleotide frequencies and the `{annotation_files}` struct (dbSNP, gnomAD and UG HCR
+  with their indices) from the workflow's reference bundle — see
+  [howto-custom-reference-genome.md](howto-custom-reference-genome.md).
 - `{featuremap_params}` (controls `snvfind` emission thresholds / context)
-- `{training_regions_interval_list}` (+ its index)
-- `{ref_trinuc_freq}` trinucleotide distribution to sample the random bases by
 - `{min_coverage_to_train_model}`
-- Optional: `{random_sample_trinuc_freq}` (trinucleotide frequency distribution for random sampling)
+- Optional overrides of the bundle defaults: `{annotation_files}` (whole struct),
+  `{scatter_interval_list}`, `{random_sample_trinuc_freq}` (trinucleotide frequency distribution for random sampling).
+  When snvfind is not scattered (`num_shards_featuremap <= 1`) it is restricted to
+  `featuremap_params.bed_file` if set, otherwise to the genome's featuremap BED.
+- Optional extra annotation VCFs, orthogonal to the bundle: `{exclude_from_training_vcf_list}`,
+  `{include_in_inference_vcf_list}`, `{pcawg_vcf}` (each with its index list)
 
 ### Model / training control inputs
 - `{single_read_snv_params}` (sampling sizes, filters, CV config)

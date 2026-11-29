@@ -11,8 +11,28 @@
         "description": "Memory in GB.",
         "optional": true
     },
+    "MRDFeatureMap.ExtractCoverageOverVcfFiles.fast_mode": {
+        "description": "Run mosdepth with --fast-mode: CIGAR deletions are counted as covered and mate overlaps twice; default true",
+        "optional": true
+    },
+    "MRDFeatureMap.ExtractCoverageOverVcfFiles.no_address": {
+        "description": "Run without a public IP address (GCP), default false",
+        "optional": true
+    },
     "MRDFeatureMap.ExtractCoverageOverVcfFiles.no_per_base": {
         "description": "When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs.",
+        "optional": true
+    },
+    "MRDFeatureMap.ExtractCoverageOverVcfFiles.per_base_bedgraph": {
+        "description": "Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false",
+        "optional": true
+    },
+    "MRDFeatureMap.ExtractCoverageOverVcfFiles.threads": {
+        "description": "Number of mosdepth BAM/CRAM decompression threads (mosdepth -t).",
+        "optional": true
+    },
+    "MRDFeatureMap.ExtractCoverageOverVcfFiles.window_size": {
+        "description": "When given, coverage in fixed windows of this size over the genome (mosdepth --by <window_size>) instead of merged_loci_bed.",
         "optional": true
     },
     "MRDFeatureMap.FilterControlSignatures.base_file_name": {
@@ -108,15 +128,15 @@
         "optional": true
     },
     "MRDFeatureMap.exclude_regions_bed": {
-        "description": "BED regions to exclude from the analysis (position-based filtering)",
+        "description": "(Optional) BED regions to exclude from the analysis (position-based filtering). Defaults to the MRD blacklist of reference_genome. Pass an empty list to disable.",
         "optional": true
     },
     "MRDFeatureMap.exclude_regions_vcf": {
-        "description": "VCF files to exclude from signatures by exact locus and alt allele (e.g. dbSNP, GNOMAD, panel-of-normals). Must be bgzipped and tabix-indexed.",
+        "description": "(Optional) VCFs (bgzipped, tabix-indexed) to exclude from signatures by exact locus and alt allele. Defaults to the gnomAD common SNPs, dbSNP SNPs and panel of normals of reference_genome. Pass an empty list to disable.",
         "optional": true
     },
     "MRDFeatureMap.exclude_regions_vcf_indices": {
-        "description": "Respective tabix indices for exclude_regions_vcf (same order).",
+        "description": "(Optional) Respective tabix indices for exclude_regions_vcf (same order). Required whenever exclude_regions_vcf is a non-empty list; must be omitted when exclude_regions_vcf is omitted (the genome's default indices are used then).",
         "optional": true
     },
     "MRDFeatureMap.external_control_signatures": {
@@ -132,15 +152,15 @@
         "optional": false
     },
     "MRDFeatureMap.include_regions": {
-        "description": "Genomic regions to include in the analysis, bed files are accepted",
-        "optional": false
+        "description": "(Optional) Genomic regions to include in the analysis, bed files are accepted. Defaults to the UG High Confidence Regions of reference_genome. Pass an empty list to disable.",
+        "optional": true
     },
     "MRDFeatureMap.monitoring_script_input": {
         "description": "monitoring_script_input",
         "optional": true
     },
     "MRDFeatureMap.mrd_analysis_params": {
-        "description": "MRD analysis params. Required: signature_filter_query, read_filter_query. Optional: mrd_detection_fpr, lod_fpr, lod_recall, thresh_noise_lq_reads, thresh_noise_hq_exemption, thresh_multi_read_pvalue.",
+        "description": "MRD analysis params. Required: signature_filter_query, read_filter_query. Optional: mrd_detection_fpr, lod_fpr, lod_recall, thresh_noise_lq_reads, thresh_multi_read_pvalue, multi_read_skip_min_vaf, multi_read_skip_min_supported_fraction.",
         "optional": false
     },
     "MRDFeatureMap.n_synthetic_signatures": {
@@ -160,19 +180,23 @@
         "optional": true
     },
     "MRDFeatureMap.override_memory_gb_MrdDataAnalysis": {
-        "description": "Override memory in GB for the MrdDataAnalysis (report generation) task, default: 16 (GiB). If an out of memory error occurs in the MrdDataAnalysis task, try increasing this value, e.g. double it.",
+        "description": "Override memory in GB for the MrdDataAnalysis (report generation) task. Default: 16 (GiB), or 32 (GiB) if the intersected parquet files total over 30 MB. On out of memory errors, increase this value, e.g. double it.",
         "optional": true
     },
     "MRDFeatureMap.preemptible_tries": {
         "description": "preemptible_tries",
         "optional": true
     },
+    "MRDFeatureMap.reference_genome": {
+        "description": "Genome type selector, determines the reference genome and the genome-dependent region filters and somatic mutation database. Supported values: hg38, hg38_nist_v3_with_decoy.",
+        "optional": true
+    },
     "MRDFeatureMap.references": {
-        "description": "Reference files: fasta, dict and fai, recommended value set in the template",
-        "optional": false
+        "description": "(Optional) Reference files: fasta, fai and dict. Defaults to the reference of reference_genome.",
+        "optional": true
     },
     "MRDFeatureMap.snv_database": {
-        "description": "Somatic mutation database to use for generating control signatures",
+        "description": "(Optional) Somatic mutation database to use for generating control signatures. Defaults to the somatic mutation database of reference_genome when n_synthetic_signatures > 0.",
         "optional": true
     },
     "MRDFeatureMap.srsnv_metadata_json": {

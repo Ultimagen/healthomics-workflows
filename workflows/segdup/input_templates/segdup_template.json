@@ -10,5 +10,5 @@
     "SegDupAnalysis.preemptible_tries": 3,
     "SegDupAnalysis.no_address": true,
     "SegDupAnalysis.cloud_provider_override": "aws",
-    "SegDupAnalysis.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.0.sh"
+    "SegDupAnalysis.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh"
 }

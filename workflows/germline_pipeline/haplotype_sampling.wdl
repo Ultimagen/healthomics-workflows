@@ -37,7 +37,7 @@ workflow HaplotypeSampling {
         Int step_size = 50000              # Sliding window step size
         String minimap2_preset = "asm5"    # Minimap2 preset for alignment
 
-        String pipeline_version = "1.37.3"   #!UnusedDeclaration
+        String pipeline_version = "1.38.0"   #!UnusedDeclaration
         # Resource parameters
         Int map_cores = 24
         Int map_mem_gb = 64
@@ -141,7 +141,7 @@ workflow HaplotypeSampling {
             category: "param_optional"
         }
         minimap_extra_args: {
-            help: "Additional extra arguments to pass to minimap2 (default: empty)",
+            help: "Additional extra arguments to pass to minimap2, after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples haplotype-alignment scoring --haps-sw-params 10,-128,-30,-30,-5 divided by 5). Set to '' for the plain asm5 scoring",
             type: "String",
             category: "param_optional"
         }
@@ -165,11 +165,11 @@ workflow HaplotypeSampling {
     # Default docker images
     call Globals.Globals as Glob
     GlobalVariables global = Glob.global_dockers
-    String vg_docker = global.giraffe_docker
+    String vg_docker = global.ug_vg_docker
     String samtools_docker = global.ugbio_core_docker
-    String kmc_docker = global.giraffe_docker
-    String seqkit_docker = global.giraffe_docker
-    String minimap2_docker = global.giraffe_docker
+    String kmc_docker = global.ug_vg_docker
+    String seqkit_docker = global.ug_vg_docker
+    String minimap2_docker = global.ug_vg_docker
     String monitoring_script = global.monitoring_script
     
     # Step 1: Convert each CRAM to BAM (scatter)
@@ -241,7 +241,7 @@ workflow HaplotypeSampling {
             map_cores = map_cores,
             sort_cores = sort_cores,
             mem_gb = map_mem_gb,
-            minimap_extra_args = select_first([minimap_extra_args, ""]),
+            minimap_extra_args = select_first([minimap_extra_args, "-A2 -B6 -O6 -E1"]),
             minimap2_docker = minimap2_docker,
             monitoring_script = monitoring_script    #!FileCoercion
     }

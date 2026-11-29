@@ -29,7 +29,7 @@ import "tasks/alignment_tasks.wdl" as UGAlignment
 
 workflow PyPGx {
     input {
-        String pipeline_version = "1.37.3" # !UnusedDeclaration
+        String pipeline_version = "1.38.0" # !UnusedDeclaration
         String base_file_name
         File cram_file
         File cram_index_file
@@ -49,17 +49,19 @@ workflow PyPGx {
         # optional parameters; the current single-read (SE) values are applied
         # inside the EfficientDV call via select_first. The "Call variants using
         # EfficientDV PE" use-case overrides them for paired-end reads.
-        Boolean? run_haplotype_sampling
-        File? ref_hapl
-        File? ref_gbz_for_haplotypes
-        Int? num_haplotypes
-        Boolean? include_reference_in_haplotypes
-        Boolean? diploid_sampling_in_haplotypes
-        Int? ensemble_size
+        Int ensemble_size = 5
         Boolean? single_strand_filter
-        Int? min_base_quality
+        Int min_base_quality = 5
+        Int min_mapping_quality = 0 # Default 0 so variants will be called also in regions of high homology such as CYP2D6
+        Boolean? keep_duplicates
+        Boolean add_ins_size_channel = true
         Float? min_fraction_single_strand_non_snps
         String? ug_make_examples_extra_args
+        Array[Int] optimal_coverages = [ 50 ]
+        Int min_variant_quality_hmer_indels = 5
+        Int min_variant_quality_exome_hmer_indels = 7
+        Int min_variant_quality_non_hmer_indels = 0
+        Int min_variant_quality_snps = 0
 
         Boolean? no_address_override
         Int preemptible_tries = 1
@@ -67,7 +69,6 @@ workflow PyPGx {
         # Used for running on other clouds (aws)
         String? cloud_provider_override
         File? monitoring_script_input
-        Array[File] ref_files_for_tarball
 
         ##@wv suffix(cram_file) <= {".bam", ".cram"}
         ##@wv suffix(cram_index_file) <= {".bai", ".crai"}
@@ -134,34 +135,34 @@ workflow PyPGx {
             help: "TensorRT model for calling variants (onnx format)",
             category: "input_optional"
         }
-        run_haplotype_sampling: {
-            help: "EfficientDV: run haplotype sampling to create pangenome haplotypes (enabled by the PE use-case)",
+        add_ins_size_channel: {
+            help: "EfficientDV: use a channel with the insertion size (depends on the model)",
             type: "Boolean",
             category: "input_advanced"
         }
-        ref_hapl: {
-            help: "EfficientDV: pangenome haplotypes (.hapl) file, required when run_haplotype_sampling is true",
-            type: "File",
+        optimal_coverages: {
+            help: "EfficientDV: reads are downsampled to this coverage (dictated by the coverage of the model's training set)",
+            type: "Array[Int]",
             category: "input_advanced"
         }
-        ref_gbz_for_haplotypes: {
-            help: "EfficientDV: pangenome graph (.gbz) file, required when run_haplotype_sampling is true",
-            type: "File",
-            category: "input_advanced"
-        }
-        num_haplotypes: {
-            help: "EfficientDV: number of haplotypes to sample",
+        min_variant_quality_hmer_indels: {
+            help: "EfficientDV: minimal h-mer indel quality in order to be labeled as PASS",
             type: "Int",
             category: "input_advanced"
         }
-        include_reference_in_haplotypes: {
-            help: "EfficientDV: include the reference among sampled haplotypes",
-            type: "Boolean",
+        min_variant_quality_exome_hmer_indels: {
+            help: "EfficientDV: minimal h-mer indel quality (exome) in order to be labeled as PASS",
+            type: "Int",
             category: "input_advanced"
         }
-        diploid_sampling_in_haplotypes: {
-            help: "EfficientDV: use diploid sampling for haplotypes",
-            type: "Boolean",
+        min_variant_quality_non_hmer_indels: {
+            help: "EfficientDV: minimal non-h-mer indel quality in order to be labeled as PASS",
+            type: "Int",
+            category: "input_advanced"
+        }
+        min_variant_quality_snps: {
+            help: "EfficientDV: minimal SNP quality in order to be labeled as PASS",
+            type: "Int",
             category: "input_advanced"
         }
         ensemble_size: {
@@ -175,8 +176,18 @@ workflow PyPGx {
             category: "input_advanced"
         }
         min_base_quality: {
-            help: "EfficientDV: minimum base quality",
+            help: "EfficientDV: minimum base quality (default 5)",
             type: "Int",
+            category: "input_advanced"
+        }
+        min_mapping_quality: {
+            help: "EfficientDV: minimum mapping quality (default 0 so variants are called in homologous regions such as CYP2D6)",
+            type: "Int",
+            category: "input_advanced"
+        }
+        keep_duplicates: {
+            help: "EfficientDV: keep duplicate-marked reads (default false)",
+            type: "Boolean",
             category: "input_advanced"
         }
         min_fraction_single_strand_non_snps: {
@@ -188,10 +199,6 @@ workflow PyPGx {
             help: "EfficientDV: extra args passed to make_examples (channels / max-ins-size for PE)",
             type: "String",
             category: "input_advanced"
-        }
-        ref_files_for_tarball: {
-            help: "List of references for CreateReferenceCache task.",
-            category: "input_required"
         }
         allele_fraction_profiles: {
             help: "Allele fraction profiles for each gene",
@@ -272,12 +279,11 @@ workflow PyPGx {
 
     call UGAlignment.CreateReferenceCache {
         input:
-            references = ref_files_for_tarball,
+            references = [GenomeResourcesCall.resources[reference_genome].ref_fasta],
             preemptible_tries = preemptible_tries,
             docker = global.ugbio_core_docker,
             dummy_input_for_call_caching = ""
     }
-
 
     if (!defined(input_vcf_file)) {
         call ExtractGeneIntervals {
@@ -301,31 +307,25 @@ workflow PyPGx {
             make_gvcf = false,
             recalibrate_vaf = false,
             is_somatic = false,
-            min_mapping_quality = 0, # Set to 0 so variants will be called also in regions of high homology such as CYP2D6
+            min_mapping_quality = min_mapping_quality,
             prioritize_high_quality_reads = false, # Disable so mapq=0 reads are not deprioritized in homologous regions
-            keep_duplicates = false,
+            keep_duplicates = select_first([keep_duplicates, false]),
             override_target_intervals = ExtractGeneIntervals.interval_list,
             model_onnx = select_first([model_onnx]),
-            min_variant_quality_hmer_indels = 5,
-            min_variant_quality_non_hmer_indels = 0,
-            min_variant_quality_snps = 0,
-            min_variant_quality_exome_hmer_indels = 7,
-            optimal_coverages = [ 50 ],
+            min_variant_quality_hmer_indels = min_variant_quality_hmer_indels,
+            min_variant_quality_non_hmer_indels = min_variant_quality_non_hmer_indels,
+            min_variant_quality_snps = min_variant_quality_snps,
+            min_variant_quality_exome_hmer_indels = min_variant_quality_exome_hmer_indels,
+            optimal_coverages = optimal_coverages,
             cap_at_optimal_coverage = false,
             normalize_strand_bias = false,
             num_shards = 20,
             single_strand_filter = select_first([single_strand_filter, false]),
-            min_fraction_single_strand_non_snps = select_first([min_fraction_single_strand_non_snps, 0]),
-            min_base_quality = select_first([min_base_quality, 5]),
-            ensemble_size = select_first([ensemble_size, 0]),
-            run_haplotype_sampling = select_first([run_haplotype_sampling, false]),
-            ref_hapl = ref_hapl,
-            ref_gbz_for_haplotypes = ref_gbz_for_haplotypes,
-            num_haplotypes = num_haplotypes,
-            include_reference_in_haplotypes = include_reference_in_haplotypes,
-            diploid_sampling_in_haplotypes = diploid_sampling_in_haplotypes,
+            min_fraction_single_strand_non_snps = select_first([min_fraction_single_strand_non_snps, 0.15]),
+            min_base_quality = min_base_quality,
+            ensemble_size = ensemble_size,
             ug_make_examples_extra_args = ug_make_examples_extra_args,
-            add_ins_size_channel = true,
+            add_ins_size_channel = add_ins_size_channel,
             cloud_provider_override = cloud_provider,
             monitoring_script_input = monitoring_script,
             preemptible_tries = preemptible_tries,

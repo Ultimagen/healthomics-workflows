@@ -7,6 +7,8 @@ SV calling pipeline detects SVs using an in-house assembly tool, GRIDSS tool for
 
 The pipeline takes as input aligned BAM/CRAM files and outputs a filtered VCF containing annotated SV calls. The steps of the pipeline are as follows: assembly, realignment with Ultima Aligner, Choosing the best alignment out of the original local alignment or the ultima alignment, GRIDSS identification of SVs, GRIDSS annotation and SV filtering using GRIPSS for somatic runs and GermlineLinkVariants which links GRIDSS breakends to create an SV for germline runs. 
 
+The pipeline is limited to data with a chimeric read rate (Picard `PCT_CHIMERAS`) below 5%, and for paired-end data a rate of improperly paired reads below 5%.
+
 
 ## Requirements
 
@@ -67,7 +69,7 @@ picard \
 
 Assembly docker:
 ```
-ultimagenomics/make_examples:3.5.0
+ultimagenomics/make_examples:3.6.1
 ```
 
 Generate interval bed : 
@@ -205,7 +207,7 @@ The active-area detection can optionally be tuned with `--active-area-padding`, 
 UA Docker:
 
 ```
-ultimagenomics/alignment:4.1.4
+ultimagenomics/alignment:4.1.8
 ```
 UA realignment command: (realignment is done on a merged bam consisting of a merge of all the BAMs produced in the scattered assembly)
 ```
@@ -230,7 +232,7 @@ samtools index output_basename_assembly_file_ua_aligned_sorted.bam
 
 Docker:
 ```
-ultimagenomics/gridss:1.0.2
+ultimagenomics/gridss:1.0.3
 ```
 
 Run: 
@@ -249,7 +251,7 @@ samtools index output_basename_assembly_ua_realigned.bam
 
 Docker:
 
-    ultimagenomics/gridss:1.0.2
+    ultimagenomics/gridss:1.0.3
 
 ```
     python3 /opt/gridss/align_long_homopolymers.py \
@@ -266,7 +268,7 @@ Here we assign the reads to the best supported haplotype.
 
 Docker: 
 
-    ultimagenomics/rematcher:1.2.0_d0f0b0a
+    ultimagenomics/rematcher:1.2.1
 
 ```
     sv_rematch -b interval.bed \
@@ -513,7 +515,7 @@ aws s3 cp --recursive s3://ultimagen-workflow-resources-us-east-1/sv/gripss/ .
 
 GRIPSS docker: (run on a merge of the vcfs produced in scatter by AnnotateVariants above)
 ```
-ultimagenomics/gripss:ug_2.4.1_165b492
+ultimagenomics/gripss:2.4.2
 ```
 
 T/N GRIPSS:

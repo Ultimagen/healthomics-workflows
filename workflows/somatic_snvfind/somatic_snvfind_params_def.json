@@ -1,6 +1,6 @@
 {
     "SomaticSNVfind.annotation_files": {
-        "description": "Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices. Required for full pipeline mode.",
+        "description": "(Optional) Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices. Defaults to the resources of reference_genome; provide this to override the whole set.",
         "optional": true
     },
     "SomaticSNVfind.base_file_name": {
@@ -20,8 +20,8 @@
         "optional": true
     },
     "SomaticSNVfind.interval_list": {
-        "description": "Input interval list file for scattering.",
-        "optional": false
+        "description": "(Optional) Interval list file the genome is scattered over. Defaults to the scatter interval list of reference_genome.",
+        "optional": true
     },
     "SomaticSNVfind.monitoring_script_input": {
         "description": "monitoring_script_input",
@@ -55,17 +55,21 @@
         "description": "preemptible_tries_override",
         "optional": true
     },
+    "SomaticSNVfind.reference_genome": {
+        "description": "Genome type selector, determines the reference genome and the genome-dependent annotation and interval resources. Supported values: hg38, hg38_nist_v3_with_decoy.",
+        "optional": true
+    },
     "SomaticSNVfind.references": {
-        "description": "Input reference genome file, index file and dict.",
-        "optional": false
+        "description": "(Optional) Reference files: fasta, fai and dict. Defaults to the reference of reference_genome.",
+        "optional": true
     },
     "SomaticSNVfind.scatter_intervals_break": {
         "description": "Break scatter intervals at multiples of this value.",
         "optional": true
     },
     "SomaticSNVfind.tandem_repeats_bed": {
-        "description": "Reference tandem repeats file.",
-        "optional": false
+        "description": "(Optional) Reference tandem repeats file. Defaults to the tandem repeats BED of reference_genome.",
+        "optional": true
     },
     "SomaticSNVfind.tumor_cram_index_list": {
         "description": "Array of input tumor CRAM index files, matching the order of tumor_crams. Required for full pipeline mode.",

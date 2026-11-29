@@ -48,8 +48,8 @@
         "optional": true
     },
     "SingleReadSNV.annotation_files": {
-        "description": "Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices",
-        "optional": false
+        "description": "(Optional) Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices. Defaults to the resources of reference_genome; provide this to override the whole set.",
+        "optional": true
     },
     "SingleReadSNV.base_file_name": {
         "description": "Base file name for output files. The output files will be named [base_file_name].with_ml_qual.vcf.gz",
@@ -67,6 +67,14 @@
         "description": "INFO field name for the exclude-from-training annotation in the featuremap VCF. Default: EXCLUDE_TRAINING",
         "optional": true
     },
+    "SingleReadSNV.exclude_from_training_vcf_index_list": {
+        "description": "(Optional) Indices of exclude_from_training_vcf_list, in the same order.",
+        "optional": true
+    },
+    "SingleReadSNV.exclude_from_training_vcf_list": {
+        "description": "(Optional) VCFs whose variants are annotated and excluded from model training, e.g. a matched germline call set.",
+        "optional": true
+    },
     "SingleReadSNV.featuremap_params": {
         "description": "FeatureMap parameters, recommended value set in the template.",
         "optional": false
@@ -77,6 +85,14 @@
     },
     "SingleReadSNV.include_in_inference_field_name": {
         "description": "INFO field name for the include-in-inference annotation in the featuremap VCF. Default: INCLUDE_INFERENCE",
+        "optional": true
+    },
+    "SingleReadSNV.include_in_inference_vcf_index_list": {
+        "description": "(Optional) Indices of include_in_inference_vcf_list, in the same order.",
+        "optional": true
+    },
+    "SingleReadSNV.include_in_inference_vcf_list": {
+        "description": "(Optional) VCFs whose variants are annotated and included in inference, e.g. a tumour signature.",
         "optional": true
     },
     "SingleReadSNV.include_vcf_bcftools_filter_args": {
@@ -135,6 +151,14 @@
         "description": "INFO field name for the PCAWG annotation in the featuremap VCF. Default: PCAWG",
         "optional": true
     },
+    "SingleReadSNV.pcawg_vcf": {
+        "description": "(Optional) PCAWG somatic mutation VCF used to annotate the featuremap with the PCAWG field.",
+        "optional": true
+    },
+    "SingleReadSNV.pcawg_vcf_index": {
+        "description": "(Optional) Index of pcawg_vcf.",
+        "optional": true
+    },
     "SingleReadSNV.pre_trained_model_files": {
         "description": "Pre-trained ML model json files and .srsnv_metadata.json file. if provided the model will be used for inference and no self-trained model will be created. Use with care, the model must be trained on the same data type with the same features",
         "optional": true
@@ -148,16 +172,16 @@
         "optional": true
     },
     "SingleReadSNV.random_sample_trinuc_freq": {
-        "description": "(Optional) CSV or TSV file with trinucleotide frequencies for the random sample. If provided, the random sample featuremap will be sampled according to the given trinucleotide frequency. If not provided, sampling is uniform.",
+        "description": "(Optional) CSV or TSV file with trinucleotide frequencies for the random sample, used to shape the sampling. Defaults to the reference trinucleotide frequencies of reference_genome.",
         "optional": true
     },
     "SingleReadSNV.reference_genome": {
-        "description": "Genome type selector. The workflow currently supports only hg38.",
+        "description": "Genome type selector, determines the reference genome and the genome-dependent annotation and interval resources. Supported values: hg38, hg38_nist_v3_with_decoy.",
         "optional": true
     },
     "SingleReadSNV.scatter_interval_list": {
-        "description": "Interval list defining the genomic regions to scatter snvfind across. Should match the regions in featuremap_params.bed_file.",
-        "optional": false
+        "description": "(Optional) Interval list defining the genomic regions to scatter snvfind across. Defaults to the scatter interval list of reference_genome.",
+        "optional": true
     },
     "SingleReadSNV.single_read_snv_params": {
         "description": "SingleReadSNV parameters, recommended value set in the template.",

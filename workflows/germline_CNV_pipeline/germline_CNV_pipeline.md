@@ -1,5 +1,5 @@
 # GermlineCNVPipeline
-Runs: <br>1. single sample germline CNV calling workflow based on [cn.mops](https://bioconductor.org/packages/release/bioc/html/cn.mops.html)<br>2. cnvpytor workflow<br> 3. combines results, verifies them using split reads and jump alignments<br>4. Applies ML model to estimate quality of the CNV<br>5. If given - combines the CNV calls with SV calls</b>
+Runs single sample germline CNV calling without a cohort: <br>1. 100 bp read depth (all reads and MAPQ>=20)<br>2. depth CNV calling: GC correction on the sample, sex chromosome copy numbers from depth, change-point segmentation and one call per event<br>3. split-read and discordant-pair candidates for short events (pairs: paired-end only), split-read and discordant-pair evidence and breakpoint refinement<br>4. Optional (run_cnmops): cn.mops calls with the genome's cohort, added as candidates<br>5. Applies ML model to estimate quality of the CNV, and merges overlapping PASS calls of the same type<br>6. If given - combines the CNV calls with SV calls
 
 ## Inputs
 
@@ -19,16 +19,6 @@ Runs: <br>1. single sample germline CNV calling workflow based on [cn.mops](http
         <i>File </i> &mdash;
          Input sample BAI/CRAI index file <br />
 </p>
-<p name="GermlineCNVPipeline.bed_graph">
-        <b>GermlineCNVPipeline.bed_graph</b><br />
-        <i>Array[File] </i> &mdash;
-         Previously calculated input bedGraph files holding the coverage per base (outputs with the sequencing data). <br />
-</p>
-<p name="GermlineCNVPipeline.ploidy_file">
-        <b>GermlineCNVPipeline.ploidy_file</b><br />
-        <i>File </i> &mdash;
-         X chromosome ploidy of the cohort and the additional sample. Each sample is represented on a number on a separate row. Ploidy of the default cohort can be found in the template. The last row corresponds to the sample being called. Genome independent. <br />
-</p>
 
 ### Required parameters
 <p name="GermlineCNVPipeline.skip_filtering">
@@ -39,14 +29,14 @@ Runs: <br>1. single sample germline CNV calling workflow based on [cn.mops](http
 <p name="GermlineCNVPipeline.cushion_size">
         <b>GermlineCNVPipeline.cushion_size</b><br />
         <i>Int </i> &mdash;
-         Cushion size around CNV breakpoints for split-read analysis and jump alignment analysis <br />
+         Cushion size around CNV breakpoints for split-read and discordant-pair analysis <br />
 </p>
 
 ### Required references
 <p name="GermlineCNVPipeline.reference_genome">
         <b>GermlineCNVPipeline.reference_genome</b><br />
         <i>String </i> &mdash;
-         Genome type selector. Supported values are hg38, b37, hg38_nist_v3_with_decoy and hg38_no_alt. The reference files and the cn.mops cohort reads count matrix are taken from the genome resources accordingly <br />
+         Genome selector. Supported values are hg38, b37, hg38_nist_v3_with_decoy and hg38_no_alt.  <br />
 </p>
 
 ### Optional inputs
@@ -55,10 +45,20 @@ Runs: <br>1. single sample germline CNV calling workflow based on [cn.mops](http
         <i>File? </i> &mdash;
          CNV filtering model, default in template, calls are not filtered if not provided <br />
 </p>
+<p name="GermlineCNVPipeline.depth_annotation_override">
+        <b>GermlineCNVPipeline.depth_annotation_override</b><br />
+        <i>File? </i> &mdash;
+         Prebuilt reference annotation for the depth CNV caller (parquet from build_depth_annotation: GC, N, low-mappability and segdup fraction per 100 bp). Default: built in the run from the reference and the GIAB stratification BEDs <br />
+</p>
+<p name="GermlineCNVPipeline.ploidy_file">
+        <b>GermlineCNVPipeline.ploidy_file</b><br />
+        <i>File? </i> &mdash;
+         cn.mops ploidy file of the cohort plus this sample (plus_male / plus_female), required with run_cnmops <br />
+</p>
 <p name="GermlineCNVPipeline.cohort_reads_count_matrix_override">
         <b>GermlineCNVPipeline.cohort_reads_count_matrix_override</b><br />
         <i>File? </i> &mdash;
-         GenomicRanges object of the cohort reads count matrix in rds file format. By default the cohort matching reference_genome is taken from the genome resources. <br />
+         cn.mops cohort reads count matrix (rds) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort <br />
 </p>
 <p name="GermlineCNVPipeline.sv_calls_vcf">
         <b>GermlineCNVPipeline.sv_calls_vcf</b><br />
@@ -107,15 +107,55 @@ Runs: <br>1. single sample germline CNV calling workflow based on [cn.mops](http
         <i>Int? </i> &mdash;
          Decision threshold for the filtering model, default is set in template. Lower- less stringent, Higher- more stringent <br />
 </p>
+<p name="GermlineCNVPipeline.sex_karyotype">
+        <b>GermlineCNVPipeline.sex_karyotype</b><br />
+        <i>String? </i> &mdash;
+         Sex karyotype (XX, XY, XXY, XYY, X0, XXX, XXXY): one X makes chrX haploid, a Y makes chrY haploid, no Y leaves chrY not called. Default: inferred from depth; if ambiguous, chrX and chrY are not called <br />
+</p>
 <p name="GermlineCNVPipeline.min_pair_span">
         <b>GermlineCNVPipeline.min_pair_span</b><br />
         <i>Int? </i> &mdash;
          Minimum span (template length) of a discordant read pair for it to count as duplication or deletion evidence. Defaults to 800 in the tool <br />
 </p>
+<p name="GermlineCNVPipeline.is_paired_end">
+        <b>GermlineCNVPipeline.is_paired_end</b><br />
+        <i>Boolean </i> &mdash;
+         Input reads are paired-end; adds discordant-pair CNV candidates (PairCnvCandidates) <br />
+</p>
+<p name="GermlineCNVPipeline.run_cnmops">
+        <b>GermlineCNVPipeline.run_cnmops</b><br />
+        <i>Boolean </i> &mdash;
+         Also run cn.mops with the genome's cohort and add its calls as candidates, default false <br />
+</p>
+<p name="GermlineCNVPipeline.min_sv_length_to_integrate">
+        <b>GermlineCNVPipeline.min_sv_length_to_integrate</b><br />
+        <i>Int </i> &mdash;
+         Minimum length (bp) of the SV DEL / DUP calls merged with the CNV calls when sv_calls_vcf is given; shorter SV calls are kept unmerged. Default is 500, the minimum CNV call length <br />
+</p>
 <p name="GermlineCNVPipeline.skip_figure_generation">
         <b>GermlineCNVPipeline.skip_figure_generation</b><br />
         <i>Boolean? </i> &mdash;
          Skip CNV calls figure generation. Default is: False <br />
+</p>
+<p name="GermlineCNVPipeline.DepthTrack.merged_loci_bed">
+        <b>GermlineCNVPipeline.DepthTrack.merged_loci_bed</b><br />
+        <i>File? </i> &mdash;
+         Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given. <br />
+</p>
+<p name="GermlineCNVPipeline.DepthTrack.per_base_bedgraph">
+        <b>GermlineCNVPipeline.DepthTrack.per_base_bedgraph</b><br />
+        <i>Boolean </i> &mdash;
+         Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false <br />
+</p>
+<p name="GermlineCNVPipeline.CnmopsCoverage.merged_loci_bed">
+        <b>GermlineCNVPipeline.CnmopsCoverage.merged_loci_bed</b><br />
+        <i>File? </i> &mdash;
+         Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given. <br />
+</p>
+<p name="GermlineCNVPipeline.CnmopsCoverage.no_per_base">
+        <b>GermlineCNVPipeline.CnmopsCoverage.no_per_base</b><br />
+        <i>Boolean </i> &mdash;
+         When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs. <br />
 </p>
 <p name="GermlineCNVPipeline.CnmopsCNVCalling.cap_coverage_override">
         <b>GermlineCNVPipeline.CnmopsCNVCalling.cap_coverage_override</b><br />
@@ -138,88 +178,73 @@ Runs: <br>1. single sample germline CNV calling workflow based on [cn.mops](http
 ## Outputs
 <p name="GermlineCNVPipeline.cnmops_cnv_calls_bed">
         <b>GermlineCNVPipeline.cnmops_cnv_calls_bed</b><br />
-        <i>File</i><br />
-        CNMOPS CNV calls in bed format
+        <i>File?</i><br />
+        CNMOPS CNV calls in bed format (only with run_cnmops)
 </p>
 <p name="GermlineCNVPipeline.cnmops_cnv_calls_vcf">
         <b>GermlineCNVPipeline.cnmops_cnv_calls_vcf</b><br />
-        <i>File</i><br />
-        CNMOPS CNV calls in VCF format
+        <i>File?</i><br />
+        CNMOPS CNV calls in VCF format (only with run_cnmops)
 </p>
 <p name="GermlineCNVPipeline.cnmops_cnv_calls_vcf_index">
         <b>GermlineCNVPipeline.cnmops_cnv_calls_vcf_index</b><br />
-        <i>File</i><br />
-        Index file for the CNMOPS CNV calls VCF
+        <i>File?</i><br />
+        Index file for the CNMOPS CNV calls VCF (only with run_cnmops)
 </p>
-<p name="GermlineCNVPipeline.cnvpytor_cnv_calls_bed">
-        <b>GermlineCNVPipeline.cnvpytor_cnv_calls_bed</b><br />
+<p name="GermlineCNVPipeline.depth_cnv_calls_vcf">
+        <b>GermlineCNVPipeline.depth_cnv_calls_vcf</b><br />
         <i>File</i><br />
-        CNVpytor CNV calls in bed format
+        Depth CNV calls before split-read candidates, evidence and filtering, in VCF format
 </p>
-<p name="GermlineCNVPipeline.cnvpytor_cnv_calls_vcf">
-        <b>GermlineCNVPipeline.cnvpytor_cnv_calls_vcf</b><br />
+<p name="GermlineCNVPipeline.depth_cnv_calls_vcf_index">
+        <b>GermlineCNVPipeline.depth_cnv_calls_vcf_index</b><br />
         <i>File</i><br />
-        CNVpytor CNV calls in VCF format
-</p>
-<p name="GermlineCNVPipeline.cnvpytor_cnv_calls_vcf_index">
-        <b>GermlineCNVPipeline.cnvpytor_cnv_calls_vcf_index</b><br />
-        <i>File</i><br />
-        Index file for the CNVpytor CNV calls VCF
+        Index file for the depth CNV calls VCF
 </p>
 <p name="GermlineCNVPipeline.combined_cnv_calls_bed">
         <b>GermlineCNVPipeline.combined_cnv_calls_bed</b><br />
         <i>File</i><br />
-        Final (combined) CNV calls in bed format
+        Final CNV calls in bed format
 </p>
 <p name="GermlineCNVPipeline.combined_cnv_calls_bed_vcf">
         <b>GermlineCNVPipeline.combined_cnv_calls_bed_vcf</b><br />
         <i>File</i><br />
-        Combined CNV calls in vcf format
+        Final CNV calls in vcf format
 </p>
 <p name="GermlineCNVPipeline.combined_cnv_calls_bed_vcf_index">
         <b>GermlineCNVPipeline.combined_cnv_calls_bed_vcf_index</b><br />
         <i>File</i><br />
-        Index of the combined CNV calls in vcf format
+        Index of the final CNV calls in vcf format
 </p>
 <p name="GermlineCNVPipeline.split_read_evidence">
         <b>GermlineCNVPipeline.split_read_evidence</b><br />
         <i>File</i><br />
-        BAM file with split read evidence supporting combined CNV calls
+        BAM file with split read and discordant pair evidence supporting the CNV calls
 </p>
 <p name="GermlineCNVPipeline.split_read_evidence_index">
         <b>GermlineCNVPipeline.split_read_evidence_index</b><br />
         <i>File</i><br />
-        Index file for the BAM with split read evidence supporting combined CNV calls
+        Index file for the BAM with split read evidence supporting the CNV calls
 </p>
-<p name="GermlineCNVPipeline.realign_read_evidence">
-        <b>GermlineCNVPipeline.realign_read_evidence</b><br />
+<p name="GermlineCNVPipeline.depth_coverage">
+        <b>GermlineCNVPipeline.depth_coverage</b><br />
         <i>File</i><br />
-        BAM file with read evidence supporting combined CNV calls
-</p>
-<p name="GermlineCNVPipeline.realign_read_evidence_index">
-        <b>GermlineCNVPipeline.realign_read_evidence_index</b><br />
-        <i>File</i><br />
-        Index file for the BAM with read evidence supporting combined CNV calls
-</p>
-<p name="GermlineCNVPipeline.combine_read_scores_csv">
-        <b>GermlineCNVPipeline.combine_read_scores_csv</b><br />
-        <i>File</i><br />
-        CSV file with jalign scores for each read
+        100 bp read depth of the sample (mosdepth regions, all reads)
 </p>
 <p name="GermlineCNVPipeline.combined_coverage_plot">
         <b>GermlineCNVPipeline.combined_coverage_plot</b><br />
         <i>File?</i><br />
-        CNV coverage plot for combined calls in JPEG format (only generated if skip_figure_generation is false)
+        CNV coverage plot in JPEG format (only generated if skip_figure_generation is false and sv_calls_vcf is not given)
 </p>
 <p name="GermlineCNVPipeline.combined_dup_del_plot">
         <b>GermlineCNVPipeline.combined_dup_del_plot</b><br />
         <i>File?</i><br />
-        Duplication and deletion calls plot for combined calls in JPEG format (only generated if skip_figure_generation is false)
+        Duplication and deletion calls plot in JPEG format (only generated if skip_figure_generation is false and sv_calls_vcf is not given)
 </p>
 <p name="GermlineCNVPipeline.combined_copy_number_plot">
         <b>GermlineCNVPipeline.combined_copy_number_plot</b><br />
         <i>File?</i><br />
-        Copy number calls plot for combined calls in JPEG format (only generated if skip_figure_generation is false)
+        Copy number calls plot in JPEG format (only generated if skip_figure_generation is false and sv_calls_vcf is not given)
 </p>
 <p name="GermlineCNVPipeline.md5_checksums_json">
         <b>GermlineCNVPipeline.md5_checksums_json</b><br />

@@ -26,12 +26,20 @@
         "MT-RNR1"
     ],
     "PyPGx.reference_genome": "hg38",
-    "PyPGx.ref_files_for_tarball": [
-        "s3://ultimagen-workflow-resources-us-east-1/hg38/v0/Homo_sapiens_assembly38.fasta",
-        "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna",
-        "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/GRCh38_GIABv3_hs38d1.fasta"
+    "PyPGx.model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/v2.0/ultimagen-germline-wgs-solaris2-hg38-regnet-v2.0.onnx",
+    "PyPGx.ensemble_size": 5,
+    "PyPGx.min_base_quality": 5,
+    "PyPGx.min_mapping_quality": 0,
+    "PyPGx.min_variant_quality_hmer_indels": 5,
+    "PyPGx.min_variant_quality_exome_hmer_indels": 7,
+    "PyPGx.min_variant_quality_non_hmer_indels": 0,
+    "PyPGx.min_variant_quality_snps": 0,
+    "PyPGx.optimal_coverages": [
+        70
     ],
-    "PyPGx.model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/v1.9/ultima-usb4-amp_pcrfree-germline-model-v1.9.ckpt-420000.batch1500.onnx",
+    "PyPGx.keep_duplicates": false,
+    "PyPGx.single_strand_filter": true,
+    "PyPGx.add_ins_size_channel": true,
     "PyPGx.cloud_provider_override": "aws",
-    "PyPGx.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.0.sh"
+    "PyPGx.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh"
 }

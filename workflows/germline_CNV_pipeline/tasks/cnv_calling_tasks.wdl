@@ -243,6 +243,7 @@ task AddCountsToCohortMatrix {
         File monitoring_log = "monitoring.log"
     }
 }
+
 task CreateCohortReadsCountMatrix {
     input {
         Array[File] sample_reads_count_files
@@ -730,13 +731,14 @@ task CnvVcfToBed {
         set -xeo pipefail
         bash ~{monitoring_script} | tee monitoring.log >&2 &
 
+        # %END is INFO/END, or POS for breakends without END (BND, CTX), giving them 1 bp intervals.
+        # Note: from bcftools 1.22 %END is derived from SVLEN instead, which shifts CNV and INS ends
         if bcftools view -h ~{input_cnv_vcf} | grep -q '^##FORMAT=<ID=CN,'; then
-            bcftools query \
-                -f '%CHROM\t%POS0\t%INFO/END\t%INFO;FILTER=%FILTER;CN=[%CN]\n' ~{input_cnv_vcf} > ~{base_file_name}.cnv.bed
+            query_format='%CHROM\t%POS0\t%END\t%INFO;FILTER=%FILTER;CN=[%CN]\n'
         else
-            bcftools query \
-                -f '%CHROM\t%POS0\t%INFO/END\t%INFO;FILTER=%FILTER\n' ~{input_cnv_vcf} > ~{base_file_name}.cnv.bed
+            query_format='%CHROM\t%POS0\t%END\t%INFO;FILTER=%FILTER\n'
         fi
+        bcftools query -f "${query_format}" ~{input_cnv_vcf} > ~{base_file_name}.cnv.bed
     >>>
     runtime {
         preemptible: preemptible_tries
@@ -759,7 +761,7 @@ task PlotCNVResults {
         File input_cnv_vcf_index
         File sample_norm_coverage_file
         String base_file_name
-        
+
         String docker
         File monitoring_script
         Boolean no_address
@@ -771,11 +773,7 @@ task PlotCNVResults {
     command <<<
         set -xeo pipefail
         bash ~{monitoring_script} | tee monitoring.log >&2 &
-        if bcftools view -h ~{input_cnv_vcf} | grep -q '^##FORMAT=<ID=CN,'; then
-            query_str='%CHROM\t%POS0\t%INFO/END\t%INFO;FILTER=%FILTER;CN=[%CN]\n'
-        else
-            query_str='%CHROM\t%POS0\t%INFO/END\t%INFO;FILTER=%FILTER\n'
-        fi
+        query_str='%CHROM\t%POS0\t%INFO/END\t%INFO;FILTER=%FILTER\n'
 
         # Extract DEL and DUP calls from the VCF (PASS only)
         bcftools view -f "PASS" -i "INFO/SVTYPE='DEL'" ~{input_cnv_vcf} | \
@@ -784,8 +782,9 @@ task PlotCNVResults {
         bcftools view -f "PASS" -i "INFO/SVTYPE='DUP'" ~{input_cnv_vcf} | \
             bcftools query -f "$query_str" - > ~{base_file_name}.DUP.bed
         
-        # Prepare coverage file for plotting (columns 1-3, 5)
-        cut -f1-3,5 ~{sample_norm_coverage_file} > ~{base_file_name}.cov.for_plot.bed
+        # Prepare coverage file for plotting (chrom, start, end, depth): main chromosomes only (1-22, X, Y, with or
+        # without chr); the depth track covers every contig of the reference, and the plots number the chromosomes
+        zcat -f ~{sample_norm_coverage_file} | grep -E '^(chr)?([0-9]+|X|Y)[[:space:]]' | cut -f1-4 > ~{base_file_name}.cov.for_plot.bed
         
         # Generate plots
         plot_cnv_results \
@@ -799,7 +798,7 @@ task PlotCNVResults {
     
     runtime {
         preemptible: preemptible_tries
-        memory: "4 GiB"
+        memory: "8 GiB"
         disks: "local-disk " + disk_size + " HDD"
         docker: docker
         noAddress: no_address
@@ -810,6 +809,456 @@ task PlotCNVResults {
         File coverage_plot = "CNV_figures/~{base_file_name}.CNV.coverage.jpeg"
         File dup_del_plot = "CNV_figures/~{base_file_name}.dup_del.calls.jpeg"
         File copy_number_plot = "CNV_figures/~{base_file_name}.CNV.calls.jpeg"
+        File monitoring_log = "monitoring.log"
+    }
+}
+
+task AnnotateWithSplitReadsInfo {
+    input {
+        File input_cnv_vcf
+        String base_file_name
+        File input_cram_bam_file
+        File input_cram_bam_file_index
+        File reference_genome
+        File reference_genome_index
+        Int cushion_size
+        Int? min_pair_span
+        String docker
+        File monitoring_script
+        Boolean no_address
+        Int preemptible_tries
+    }
+    Int disk_size = ceil(size(input_cram_bam_file, "GB") + size(input_cnv_vcf, "GB") + 10)
+    Int cpus = 8  # chunks of calls are analyzed in parallel (--threads)
+
+    command <<<
+        set -xeo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        analyze_cnv_breakpoint_reads \
+            --bam-file ~{input_cram_bam_file} \
+            --vcf-file ~{input_cnv_vcf} \
+            --reference-fasta ~{reference_genome} \
+            --cushion ~{cushion_size} \
+            ~{"--min-pair-span " + min_pair_span} \
+            --threads ~{cpus} \
+            --output-file ~{base_file_name}.split.annotated.vcf.gz \
+            --output-bam ~{base_file_name}.split.annotated.bam
+        
+        bcftools index -t ~{base_file_name}.split.annotated.vcf.gz
+        samtools sort -o ~{base_file_name}.split.annotated.sort.bam ~{base_file_name}.split.annotated.bam
+        samtools index ~{base_file_name}.split.annotated.sort.bam
+    >>>
+    runtime {
+        docker: docker
+        cpu: cpus
+        memory: "16 GiB"
+        disks: "local-disk " + disk_size + " HDD"
+        preemptible: preemptible_tries
+        noAddress: no_address
+    }
+    output {
+        File annotated_cnv_calls_vcf = "~{base_file_name}.split.annotated.vcf.gz"
+        File annotated_cnv_calls_vcf_index = "~{base_file_name}.split.annotated.vcf.gz.tbi"
+        File evidence_bam = "~{base_file_name}.split.annotated.sort.bam"
+        File evidence_bam_index = "~{base_file_name}.split.annotated.sort.bam.bai"
+        File monitoring_log = "monitoring.log"
+    }
+}
+
+task CombineSVCNVCalls {
+    input{
+        File input_cnv_vcf
+        File input_cnv_vcf_index
+        File input_sv_vcf
+        File input_sv_vcf_index
+        File fasta_index
+        Int  min_sv_length
+        String output_base_name
+        String docker
+        File monitoring_script
+        Boolean no_address
+        Int preemptible_tries
+    }
+    Int disk_size = ceil(2*size(input_cnv_vcf, "GB") + 2*size(input_sv_vcf, "GB") + 2)
+    String output_file = "~{output_base_name}.sv.cnv.merge.vcf.gz"
+    command <<<
+        set -xeo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        merge_cnv_sv \
+        --cnv_vcf ~{input_cnv_vcf} \
+        --sv_vcf ~{input_sv_vcf} \
+        --output_vcf ~{output_file} \
+        --min_sv_length ~{min_sv_length} \
+        --fasta_index ~{fasta_index} \
+        --max_sv_length 5000000 \
+        --min_sv_qual 600 
+    >>>
+    runtime {
+        memory: "2 GiB"
+        disks: "local-disk " + ceil(disk_size) + " HDD"
+        docker: docker
+        noAddress: no_address
+        cpu: 1
+        preemptible: preemptible_tries
+    }
+    output {
+        File output_vcf = output_file
+        File output_vcf_index = output_file + ".tbi"
+        File monitoring_log = "monitoring.log"
+    }
+}
+
+
+task ReferenceBinAnnotation {
+    input {
+        File ref_fasta
+        File ref_fasta_index
+        File low_mappability_bed
+        File segmental_duplications_bed
+        String chrX_name
+        String chrY_name
+        Array[String]? regions
+        String docker
+        File monitoring_script
+        Boolean no_address
+        Int preemptible_tries
+    }
+
+    Int disk_size = ceil(size(ref_fasta, "GB") + 10)
+
+    command <<<
+        set -xeo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        # autosomes and sex chromosomes of the reference, in its own naming (chr1.. or 1..)
+        autosomes=$(cut -f1 ~{ref_fasta_index} | grep -E '^(chr)?[0-9]+$' | tr '\n' ' ')
+        build_depth_annotation \
+            --reference-fasta ~{ref_fasta} \
+            --bed lowmap=~{low_mappability_bed} segdup=~{segmental_duplications_bed} \
+            --contigs $autosomes ~{chrX_name} ~{chrY_name} \
+            ~{true="--regions " false="" defined(regions)}~{sep=" " regions} \
+            --output depth_annotation.parquet
+    >>>
+
+    runtime {
+        preemptible: preemptible_tries
+        memory: "8 GiB"  # ~5 GB peak (one contig at a time)
+        disks: "local-disk " + disk_size + " HDD"
+        docker: docker
+        noAddress: no_address
+        cpu: 1
+    }
+
+    output {
+        File depth_annotation = "depth_annotation.parquet"
+        File monitoring_log = "monitoring.log"
+    }
+}
+
+task CallDepthCnvs {
+    input {
+        File depth_all
+        File depth_all_index
+        File depth_uniq
+        File depth_uniq_index
+        File depth_annotation
+        String? sex_karyotype  # e.g. XX, XY, XXY; inferred from depth if not given
+        File? par_regions  # pseudoautosomal regions: male chrX PARs keep 2 copies
+        File ref_fasta_index
+        String sample_name
+        String base_file_name
+        String chrX_name
+        String chrY_name
+        String docker
+        File monitoring_script
+        Boolean no_address
+        Int preemptible_tries
+    }
+
+    Int disk_size = ceil(size(depth_all, "GB") + size(depth_uniq, "GB") + size(depth_annotation, "GB") + 10)
+
+    command <<<
+        set -xeo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        call_depth_cnvs \
+            --depth-mq0 ~{depth_all} \
+            --depth-mq20 ~{depth_uniq} \
+            --annotation ~{depth_annotation} \
+            ~{"--karyotype " + sex_karyotype} \
+            ~{"--par-bed " + par_regions} \
+            --sample-name "~{sample_name}" \
+            --fasta-index ~{ref_fasta_index} \
+            --chrx-name ~{chrX_name} \
+            --chry-name ~{chrY_name} \
+            --output-vcf ~{base_file_name}.depth.vcf.gz
+    >>>
+
+    runtime {
+        preemptible: preemptible_tries
+        memory: "16 GiB"  # ~12 GB peak on a 30x-56x genome (100 bp bins)
+        disks: "local-disk " + disk_size + " HDD"
+        docker: docker
+        noAddress: no_address
+        cpu: 2
+    }
+
+    output {
+        File output_vcf = "~{base_file_name}.depth.vcf.gz"
+        File output_vcf_index = "~{base_file_name}.depth.vcf.gz.tbi"
+        File monitoring_log = "monitoring.log"
+    }
+}
+
+task SplitReadCnvCandidates {
+    input {
+        File input_bam_file
+        File input_bam_file_index
+        File ref_fasta
+        File ref_fasta_index
+        File depth_vcf
+        File depth_vcf_index
+        File depth_all
+        File depth_all_index
+        File depth_uniq
+        File depth_uniq_index
+        File depth_annotation
+        String base_file_name
+        String docker
+        File monitoring_script
+        Boolean no_address
+        Int preemptible_tries
+    }
+
+    Int cpus = 8
+    Int disk_size = ceil(size(input_bam_file, "GB") + size(ref_fasta, "GB") + size(depth_all, "GB") + size(depth_annotation, "GB") + 10)
+
+    command <<<
+        set -xeo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        split_read_cnv_candidates \
+            --alignment ~{input_bam_file} \
+            --reference-fasta ~{ref_fasta} \
+            --depth-vcf ~{depth_vcf} \
+            --depth-mq0 ~{depth_all} \
+            --depth-mq20 ~{depth_uniq} \
+            --annotation ~{depth_annotation} \
+            --threads ~{cpus} \
+            --output-vcf ~{base_file_name}.cand.vcf.gz
+    >>>
+
+    runtime {
+        preemptible: preemptible_tries
+        memory: "16 GiB"
+        disks: "local-disk " + disk_size + " HDD"
+        docker: docker
+        noAddress: no_address
+        cpu: cpus
+    }
+
+    output {
+        File output_vcf = "~{base_file_name}.cand.vcf.gz"
+        File output_vcf_index = "~{base_file_name}.cand.vcf.gz.tbi"
+        File monitoring_log = "monitoring.log"
+    }
+}
+
+task CnmopsCnvCandidates {
+    input {
+        File input_vcf
+        File input_vcf_index
+        File cnmops_vcf
+        File cnmops_vcf_index
+        File depth_all
+        File depth_all_index
+        File depth_uniq
+        File depth_uniq_index
+        File depth_annotation
+        String base_file_name
+        String docker
+        File monitoring_script
+        Boolean no_address
+        Int preemptible_tries
+    }
+
+    Int disk_size = ceil(size(depth_all, "GB") + size(depth_uniq, "GB") + size(depth_annotation, "GB") + 10)
+
+    command <<<
+        set -xeo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        # cn.mops calls the depth caller does not have, as candidates (CNV_SOURCE=cn.mops)
+        cnmops_cnv_candidates \
+            --input-vcf ~{input_vcf} \
+            --cnmops-vcf ~{cnmops_vcf} \
+            --depth-mq0 ~{depth_all} \
+            --depth-mq20 ~{depth_uniq} \
+            --annotation ~{depth_annotation} \
+            --output-vcf ~{base_file_name}.cnmops_cand.vcf.gz
+    >>>
+
+    runtime {
+        preemptible: preemptible_tries
+        memory: "8 GiB"
+        disks: "local-disk " + disk_size + " HDD"
+        docker: docker
+        noAddress: no_address
+        cpu: 2
+    }
+
+    output {
+        File output_vcf = "~{base_file_name}.cnmops_cand.vcf.gz"
+        File output_vcf_index = "~{base_file_name}.cnmops_cand.vcf.gz.tbi"
+        File monitoring_log = "monitoring.log"
+    }
+}
+
+task PairCnvCandidates {
+    input {
+        File input_bam_file
+        File input_bam_file_index
+        File ref_fasta
+        File ref_fasta_index
+        File input_vcf
+        File input_vcf_index
+        File depth_all
+        File depth_all_index
+        File depth_uniq
+        File depth_uniq_index
+        File depth_annotation
+        String base_file_name
+        String docker
+        File monitoring_script
+        Boolean no_address
+        Int preemptible_tries
+    }
+
+    Int cpus = 8
+    Int disk_size = ceil(size(input_bam_file, "GB") + size(ref_fasta, "GB") + size(depth_all, "GB") + size(depth_annotation, "GB") + 10)
+
+    command <<<
+        set -xeo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        # discordant read pairs; single-end input: the calls are passed through unchanged
+        pair_cnv_candidates \
+            --alignment ~{input_bam_file} \
+            --reference-fasta ~{ref_fasta} \
+            --input-vcf ~{input_vcf} \
+            --depth-mq0 ~{depth_all} \
+            --depth-mq20 ~{depth_uniq} \
+            --annotation ~{depth_annotation} \
+            --threads ~{cpus} \
+            --output-vcf ~{base_file_name}.pair_cand.vcf.gz
+    >>>
+
+    runtime {
+        preemptible: preemptible_tries
+        memory: "16 GiB"
+        disks: "local-disk " + disk_size + " HDD"
+        docker: docker
+        noAddress: no_address
+        cpu: cpus
+    }
+
+    output {
+        File output_vcf = "~{base_file_name}.pair_cand.vcf.gz"
+        File output_vcf_index = "~{base_file_name}.pair_cand.vcf.gz.tbi"
+        File monitoring_log = "monitoring.log"
+    }
+}
+
+task RefineCNVBreakpoints {
+    input {
+        File input_vcf
+        File input_vcf_index
+        File input_bam_file
+        File input_bam_file_index
+        File ref_fasta
+        File ref_fasta_index
+        String base_file_name
+        String docker
+        File monitoring_script
+        Boolean no_address
+        Int preemptible_tries
+    }
+
+    Int cpus = 8
+    Int disk_size = ceil(size(input_bam_file, "GB") + size(ref_fasta, "GB") + 10)
+
+    command <<<
+        set -xeo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        refine_cnv_breakpoints \
+            --input-vcf ~{input_vcf} \
+            --alignment ~{input_bam_file} \
+            --reference-fasta ~{ref_fasta} \
+            --threads ~{cpus} \
+            --output-vcf ~{base_file_name}.refine.vcf.gz
+
+        # split-read, pair and cn.mops candidates nested in a same-type depth call, < 500 bp after refinement, or
+        # duplicates are dropped
+        filter_nested_cnv_candidates \
+            --input-vcf ~{base_file_name}.refine.vcf.gz \
+            --output-vcf ~{base_file_name}.refined.vcf.gz
+    >>>
+
+    runtime {
+        preemptible: preemptible_tries
+        memory: "8 GiB"
+        disks: "local-disk " + disk_size + " HDD"
+        docker: docker
+        noAddress: no_address
+        cpu: cpus
+    }
+
+    output {
+        File output_vcf = "~{base_file_name}.refined.vcf.gz"
+        File output_vcf_index = "~{base_file_name}.refined.vcf.gz.tbi"
+        File monitoring_log = "monitoring.log"
+    }
+}
+
+task CollapseCallset {
+    input {
+        File input_vcf
+        File input_vcf_index
+        String base_file_name
+        String docker
+        File monitoring_script
+        Boolean no_address
+        Int preemptible_tries
+    }
+
+    Int disk_size = ceil(3 * size(input_vcf, "GB") + 5)
+
+    command <<<
+        set -xeo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        # overlapping PASS calls of the same type become one call (DEL and DUP are not merged); a non-PASS call at least
+        # half inside a PASS call of either type is dropped, the other non-PASS calls are kept
+        collapse_cnv_calls \
+            --input-vcf ~{input_vcf} \
+            --output-vcf ~{base_file_name}.collapsed.vcf.gz
+    >>>
+
+    runtime {
+        preemptible: preemptible_tries
+        memory: "4 GiB"
+        disks: "local-disk " + disk_size + " HDD"
+        docker: docker
+        noAddress: no_address
+        cpu: 1
+    }
+
+    output {
+        File output_vcf = "~{base_file_name}.collapsed.vcf.gz"
+        File output_vcf_index = "~{base_file_name}.collapsed.vcf.gz.tbi"
         File monitoring_log = "monitoring.log"
     }
 }

@@ -35,7 +35,7 @@ import "haplotype_sampling.wdl" as HSampling
 workflow EfficientDV {
   input {
     # Workflow args
-    String pipeline_version = "1.37.3" # !UnusedDeclaration
+    String pipeline_version = "1.38.0" # !UnusedDeclaration
     String base_file_name
 
     # Mandatory inputs
@@ -91,6 +91,9 @@ workflow EfficientDV {
     File? germline_vcf
     File? pangenome_haplotypes
     File? pangenome_haplotypes_index
+    File? haplotype_alignment_reference_fasta
+    File? haplotype_alignment_reference_fasta_index
+    String? haplotype_minimap_extra_args
 
     # Haplotype sampling parameters (required if run_haplotype_sampling is true)
     File? ref_gbz_for_haplotypes
@@ -181,6 +184,7 @@ workflow EfficientDV {
    #@wv is_somatic -> len(background_cram_files) > 0
    #@wv is_somatic -> defined(allele_frequency_ratio)
    #@wv defined(pangenome_haplotypes) <-> defined(pangenome_haplotypes_index)
+   #@wv defined(haplotype_alignment_reference_fasta) <-> defined(haplotype_alignment_reference_fasta_index)
    #@wv defined(pangenome_haplotypes) -> defined(num_haplotypes)
    #@wv defined(num_haplotypes) -> num_haplotypes > 0
    #@wv defined(gq_bins) -> not defined(gq_resolution_override)
@@ -439,6 +443,18 @@ workflow EfficientDV {
     pangenome_haplotypes_index: {
         category: "param_optional",
         help: "Optional pangenome haplotypes cram index file"
+    }
+    haplotype_alignment_reference_fasta: {
+        category: "ref_optional",
+        help: "Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta)"
+    }
+    haplotype_alignment_reference_fasta_index: {
+        category: "ref_optional",
+        help: "Index (.fai) of haplotype_alignment_reference_fasta"
+    }
+    haplotype_minimap_extra_args: {
+        category: "param_optional",
+        help: "Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring"
     }
     ref_gbz_for_haplotypes: {
         category: "ref_optional",
@@ -844,8 +860,9 @@ workflow EfficientDV {
               num_haplotypes = select_first([num_haplotypes]),
               include_reference = select_first([include_reference_in_haplotypes]),
               diploid_sampling =  select_first([diploid_sampling_in_haplotypes]),
-              alignment_reference_fasta = references.ref_fasta,
-              alignment_reference_fasta_index = references.ref_fasta_index,
+              alignment_reference_fasta = select_first([haplotype_alignment_reference_fasta, references.ref_fasta]),
+              alignment_reference_fasta_index = select_first([haplotype_alignment_reference_fasta_index, references.ref_fasta_index]),
+              minimap_extra_args = haplotype_minimap_extra_args,
               sample_name = base_file_name
       }
   }
@@ -1106,6 +1123,7 @@ workflow EfficientDV {
       input_vcf = RemoveRefCalls.output_vcf,
       input_vcf_index = RemoveRefCalls.output_vcf_index,
       callable_bed  = gvcf_hcr_maybe,
+      karyotype = EstimatePloidyTask.karyotype,
       output_prefix = output_prefix,
       ref = references.ref_fasta,
       docker = global.ug_make_examples_docker,

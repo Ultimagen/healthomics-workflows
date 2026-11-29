@@ -41,7 +41,7 @@ The STR Genotyper workflow performs Short Tandem Repeat (STR) genotyping on whol
 ### Docker Image
 
 ```
-337532070941.dkr.ecr.us-east-1.amazonaws.com/str_genotyper:1.2.0
+337532070941.dkr.ecr.us-east-1.amazonaws.com/str_genotyper:1.2.1
 ```
 
 ### Hardware Requirements

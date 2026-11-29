@@ -32,11 +32,6 @@ The following input templates are available for different kinds of input data:
         <i>Int </i> &mdash;
          Number of genomic shards to scatter the snvfind (CreateFeatureMap) step across. Higher values reduce wall-clock time but add scatter overhead. <br />
 </p>
-<p name="SingleReadSNV.scatter_interval_list">
-        <b>SingleReadSNV.scatter_interval_list</b><br />
-        <i>File </i> &mdash;
-         Interval list defining the genomic regions to scatter snvfind across. Should match the regions in featuremap_params.bed_file. <br />
-</p>
 
 ### Required parameters
 <p name="SingleReadSNV.train_on_gpu">
@@ -63,13 +58,6 @@ The following input templates are available for different kinds of input data:
         <b>SingleReadSNV.min_coverage_to_train_model</b><br />
         <i>Float </i> &mdash;
          Minimum coverage to train the ML model, needed as label assignment (true/false SNV) is unreliable at low coverages, the recommended value is set in the template <br />
-</p>
-
-### Required references
-<p name="SingleReadSNV.annotation_files">
-        <b>SingleReadSNV.annotation_files</b><br />
-        <i>FeaturemapAnnotationFiles </i> &mdash;
-         Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices <br />
 </p>
 
 ### Optional inputs
@@ -120,12 +108,42 @@ The following input templates are available for different kinds of input data:
 <p name="SingleReadSNV.reference_genome">
         <b>SingleReadSNV.reference_genome</b><br />
         <i>String </i> &mdash;
-         Genome type selector. The workflow currently supports only hg38. <br />
+         Genome type selector, determines the reference genome and the genome-dependent annotation and interval resources. Supported values: hg38, hg38_nist_v3_with_decoy. <br />
+</p>
+<p name="SingleReadSNV.exclude_from_training_vcf_list">
+        <b>SingleReadSNV.exclude_from_training_vcf_list</b><br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) VCFs whose variants are annotated and excluded from model training, e.g. a matched germline call set. <br />
+</p>
+<p name="SingleReadSNV.exclude_from_training_vcf_index_list">
+        <b>SingleReadSNV.exclude_from_training_vcf_index_list</b><br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) Indices of exclude_from_training_vcf_list, in the same order. <br />
+</p>
+<p name="SingleReadSNV.include_in_inference_vcf_list">
+        <b>SingleReadSNV.include_in_inference_vcf_list</b><br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) VCFs whose variants are annotated and included in inference, e.g. a tumour signature. <br />
+</p>
+<p name="SingleReadSNV.include_in_inference_vcf_index_list">
+        <b>SingleReadSNV.include_in_inference_vcf_index_list</b><br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) Indices of include_in_inference_vcf_list, in the same order. <br />
+</p>
+<p name="SingleReadSNV.pcawg_vcf">
+        <b>SingleReadSNV.pcawg_vcf</b><br />
+        <i>File? </i> &mdash;
+         (Optional) PCAWG somatic mutation VCF used to annotate the featuremap with the PCAWG field. <br />
+</p>
+<p name="SingleReadSNV.pcawg_vcf_index">
+        <b>SingleReadSNV.pcawg_vcf_index</b><br />
+        <i>File? </i> &mdash;
+         (Optional) Index of pcawg_vcf. <br />
 </p>
 <p name="SingleReadSNV.random_sample_trinuc_freq">
         <b>SingleReadSNV.random_sample_trinuc_freq</b><br />
         <i>File? </i> &mdash;
-         (Optional) CSV or TSV file with trinucleotide frequencies for the random sample. If provided, the random sample featuremap will be sampled according to the given trinucleotide frequency. If not provided, sampling is uniform. <br />
+         (Optional) CSV or TSV file with trinucleotide frequencies for the random sample, used to shape the sampling. Defaults to the reference trinucleotide frequencies of reference_genome. <br />
 </p>
 <p name="SingleReadSNV.exclude_from_training_field_name">
         <b>SingleReadSNV.exclude_from_training_field_name</b><br />
@@ -228,6 +246,18 @@ The following input templates are available for different kinds of input data:
         <b>SingleReadSNV.single_read_snv_params</b><br />
         <i>SingleReadSNVParams? </i> &mdash;
          SingleReadSNV parameters, recommended value set in the template. <br />
+</p>
+
+### Optional reference files
+<p name="SingleReadSNV.annotation_files">
+        <b>SingleReadSNV.annotation_files</b><br />
+        <i>FeaturemapAnnotationFiles? </i> &mdash;
+         (Optional) Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices. Defaults to the resources of reference_genome; provide this to override the whole set. <br />
+</p>
+<p name="SingleReadSNV.scatter_interval_list">
+        <b>SingleReadSNV.scatter_interval_list</b><br />
+        <i>File? </i> &mdash;
+         (Optional) Interval list defining the genomic regions to scatter snvfind across. Defaults to the scatter interval list of reference_genome. <br />
 </p>
 </details>
 

@@ -183,6 +183,11 @@ Processes segmental duplications in the genome by collapsing all copies on a sin
         <i>File? </i> &mdash;
          Optional pangenome haplotypes cram index file <br />
 </p>
+<p name="SegDupAnalysis.DV.haplotype_minimap_extra_args">
+        <b>SegDupAnalysis.DV.haplotype_minimap_extra_args</b><br />
+        <i>String? </i> &mdash;
+         Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring <br />
+</p>
 <p name="SegDupAnalysis.DV.num_haplotypes">
         <b>SegDupAnalysis.DV.num_haplotypes</b><br />
         <i>Int? </i> &mdash;
@@ -338,13 +343,18 @@ Processes segmental duplications in the genome by collapsing all copies on a sin
         <i>String </i> &mdash;
          Minimap2 preset for alignment (default: asm5) <br />
 </p>
-<p name="SegDupAnalysis.DV.HaplotypeSampling.minimap_extra_args">
-        <b>SegDupAnalysis.DV.HaplotypeSampling.minimap_extra_args</b><br />
-        <i>String? </i> &mdash;
-         Additional extra arguments to pass to minimap2 (default: empty) <br />
-</p>
 
 ### Optional reference files
+<p name="SegDupAnalysis.DV.haplotype_alignment_reference_fasta">
+        <b>SegDupAnalysis.DV.haplotype_alignment_reference_fasta</b><br />
+        <i>File? </i> &mdash;
+         Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta) <br />
+</p>
+<p name="SegDupAnalysis.DV.haplotype_alignment_reference_fasta_index">
+        <b>SegDupAnalysis.DV.haplotype_alignment_reference_fasta_index</b><br />
+        <i>File? </i> &mdash;
+         Index (.fai) of haplotype_alignment_reference_fasta <br />
+</p>
 <p name="SegDupAnalysis.DV.ref_gbz_for_haplotypes">
         <b>SegDupAnalysis.DV.ref_gbz_for_haplotypes</b><br />
         <i>File? </i> &mdash;

@@ -38,5 +38,5 @@
     "EfficientDV.add_ins_size_channel": true,
     "EfficientDV.override_target_intervals": "<targeted_exome>.interval_list",
     "EfficientDV.cloud_provider_override": "aws",
-    "EfficientDV.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.0.sh"
+    "EfficientDV.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh"
 }

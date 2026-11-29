@@ -71,19 +71,7 @@ This pipeline describes step #3, the intersection and MRD data analysis, once #1
 <p name="MRDFeatureMap.mrd_analysis_params">
         <b>MRDFeatureMap.mrd_analysis_params</b><br />
         <i>MrdAnalysisParams </i> &mdash;
-         MRD analysis params. Required: signature_filter_query, read_filter_query. Optional: mrd_detection_fpr, lod_fpr, lod_recall, thresh_noise_lq_reads, thresh_noise_hq_exemption, thresh_multi_read_pvalue. <br />
-</p>
-
-### Required references
-<p name="MRDFeatureMap.include_regions">
-        <b>MRDFeatureMap.include_regions</b><br />
-        <i>Array[File] </i> &mdash;
-         Genomic regions to include in the analysis, bed files are accepted <br />
-</p>
-<p name="MRDFeatureMap.references">
-        <b>MRDFeatureMap.references</b><br />
-        <i>References </i> &mdash;
-         Reference files: fasta, dict and fai, recommended value set in the template <br />
+         MRD analysis params. Required: signature_filter_query, read_filter_query. Optional: mrd_detection_fpr, lod_fpr, lod_recall, thresh_noise_lq_reads, thresh_multi_read_pvalue, multi_read_skip_min_vaf, multi_read_skip_min_supported_fraction. <br />
 </p>
 
 ### Optional inputs
@@ -101,11 +89,6 @@ This pipeline describes step #3, the intersection and MRD data analysis, once #1
         <b>MRDFeatureMap.diluent_germline_vcfs</b><br />
         <i>Array[File]? </i> &mdash;
          Optional germline VCF files from diluent samples to pad and exclude from analysis <br />
-</p>
-<p name="MRDFeatureMap.snv_database">
-        <b>MRDFeatureMap.snv_database</b><br />
-        <i>File? </i> &mdash;
-         Somatic mutation database to use for generating control signatures <br />
 </p>
 <p name="MRDFeatureMap.n_synthetic_signatures">
         <b>MRDFeatureMap.n_synthetic_signatures</b><br />
@@ -125,7 +108,12 @@ This pipeline describes step #3, the intersection and MRD data analysis, once #1
 <p name="MRDFeatureMap.override_memory_gb_MrdDataAnalysis">
         <b>MRDFeatureMap.override_memory_gb_MrdDataAnalysis</b><br />
         <i>Int? </i> &mdash;
-         Override memory in GB for the MrdDataAnalysis (report generation) task, default: 16 (GiB). If an out of memory error occurs in the MrdDataAnalysis task, try increasing this value, e.g. double it. <br />
+         Override memory in GB for the MrdDataAnalysis (report generation) task. Default: 16 (GiB), or 32 (GiB) if the intersected parquet files total over 30 MB. On out of memory errors, increase this value, e.g. double it. <br />
+</p>
+<p name="MRDFeatureMap.reference_genome">
+        <b>MRDFeatureMap.reference_genome</b><br />
+        <i>String </i> &mdash;
+         Genome type selector, determines the reference genome and the genome-dependent region filters and somatic mutation database. Supported values: hg38, hg38_nist_v3_with_decoy. <br />
 </p>
 <p name="MRDFeatureMap.create_md5_checksum_outputs">
         <b>MRDFeatureMap.create_md5_checksum_outputs</b><br />
@@ -214,27 +202,67 @@ This pipeline describes step #3, the intersection and MRD data analysis, once #1
 </p>
 
 ### Optional parameters
+<p name="MRDFeatureMap.ExtractCoverageOverVcfFiles.window_size">
+        <b>MRDFeatureMap.ExtractCoverageOverVcfFiles.window_size</b><br />
+        <i>Int? </i> &mdash;
+         When given, coverage in fixed windows of this size over the genome (mosdepth --by <window_size>) instead of merged_loci_bed. <br />
+</p>
+<p name="MRDFeatureMap.ExtractCoverageOverVcfFiles.threads">
+        <b>MRDFeatureMap.ExtractCoverageOverVcfFiles.threads</b><br />
+        <i>Int </i> &mdash;
+         Number of mosdepth BAM/CRAM decompression threads (mosdepth -t). <br />
+</p>
 <p name="MRDFeatureMap.ExtractCoverageOverVcfFiles.no_per_base">
         <b>MRDFeatureMap.ExtractCoverageOverVcfFiles.no_per_base</b><br />
         <i>Boolean </i> &mdash;
          When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs. <br />
 </p>
+<p name="MRDFeatureMap.ExtractCoverageOverVcfFiles.no_address">
+        <b>MRDFeatureMap.ExtractCoverageOverVcfFiles.no_address</b><br />
+        <i>Boolean </i> &mdash;
+         Run without a public IP address (GCP), default false <br />
+</p>
+<p name="MRDFeatureMap.ExtractCoverageOverVcfFiles.fast_mode">
+        <b>MRDFeatureMap.ExtractCoverageOverVcfFiles.fast_mode</b><br />
+        <i>Boolean </i> &mdash;
+         Run mosdepth with --fast-mode: CIGAR deletions are counted as covered and mate overlaps twice; default true <br />
+</p>
+<p name="MRDFeatureMap.ExtractCoverageOverVcfFiles.per_base_bedgraph">
+        <b>MRDFeatureMap.ExtractCoverageOverVcfFiles.per_base_bedgraph</b><br />
+        <i>Boolean </i> &mdash;
+         Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false <br />
+</p>
 
 ### Optional reference files
+<p name="MRDFeatureMap.include_regions">
+        <b>MRDFeatureMap.include_regions</b><br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) Genomic regions to include in the analysis, bed files are accepted. Defaults to the UG High Confidence Regions of reference_genome. Pass an empty list to disable. <br />
+</p>
 <p name="MRDFeatureMap.exclude_regions_bed">
         <b>MRDFeatureMap.exclude_regions_bed</b><br />
-        <i>Array[File] </i> &mdash;
-         BED regions to exclude from the analysis (position-based filtering) <br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) BED regions to exclude from the analysis (position-based filtering). Defaults to the MRD blacklist of reference_genome. Pass an empty list to disable. <br />
 </p>
 <p name="MRDFeatureMap.exclude_regions_vcf">
         <b>MRDFeatureMap.exclude_regions_vcf</b><br />
-        <i>Array[File] </i> &mdash;
-         VCF files to exclude from signatures by exact locus and alt allele (e.g. dbSNP, GNOMAD, panel-of-normals). Must be bgzipped and tabix-indexed. <br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) VCFs (bgzipped, tabix-indexed) to exclude from signatures by exact locus and alt allele. Defaults to the gnomAD common SNPs, dbSNP SNPs and panel of normals of reference_genome. Pass an empty list to disable. <br />
 </p>
 <p name="MRDFeatureMap.exclude_regions_vcf_indices">
         <b>MRDFeatureMap.exclude_regions_vcf_indices</b><br />
-        <i>Array[File] </i> &mdash;
-         Respective tabix indices for exclude_regions_vcf (same order). <br />
+        <i>Array[File]? </i> &mdash;
+         (Optional) Respective tabix indices for exclude_regions_vcf (same order). Required whenever exclude_regions_vcf is a non-empty list; must be omitted when exclude_regions_vcf is omitted (the genome's default indices are used then). <br />
+</p>
+<p name="MRDFeatureMap.snv_database">
+        <b>MRDFeatureMap.snv_database</b><br />
+        <i>File? </i> &mdash;
+         (Optional) Somatic mutation database to use for generating control signatures. Defaults to the somatic mutation database of reference_genome when n_synthetic_signatures > 0. <br />
+</p>
+<p name="MRDFeatureMap.references">
+        <b>MRDFeatureMap.references</b><br />
+        <i>References? </i> &mdash;
+         (Optional) Reference files: fasta, fai and dict. Defaults to the reference of reference_genome. <br />
 </p>
 </details>
 

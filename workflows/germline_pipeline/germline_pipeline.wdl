@@ -24,7 +24,7 @@ version 1.0
 #   python -m python_libs.wdl_pipeline_gen check
 # which fails if this file and the spec have drifted apart.
 #
-# generated-from: pipelines.yaml@6afbd36737ba
+# generated-from: pipelines.yaml@1fc751b5fe0f
 # ------------------------------------------------------------------------------
 
 # DESCRIPTION
@@ -40,7 +40,7 @@ import "segdup.wdl" as SegDupSubWF
 
 workflow GermlinePipeline {
   input {
-    String pipeline_version = "1.37.3" # !UnusedDeclaration
+    String pipeline_version = "1.38.0" # !UnusedDeclaration
 
     # ---- GermlinePipeline inputs ----
     Array[File] input_cram_bam_list
@@ -59,10 +59,10 @@ workflow GermlinePipeline {
     File? monitoring_script_input
     String? cloud_provider_override
     Boolean? no_address_override
+    Boolean is_paired_end = false
 
     # ---- VariantCalling (EfficientDV, wdls/efficient_dv.wdl) ----
     Int active_areas_min_base_quality = 5
-    Boolean add_ins_size_channel = true
     Float? allele_frequency_ratio
     Array[File]? annotation_intervals
     Array[File] background_cram_files = []
@@ -74,22 +74,24 @@ workflow GermlinePipeline {
     Int call_variants_uncompr_buf_size_gb = 1
     Boolean cap_at_optimal_coverage = false
     Int dbg_min_base_quality = 0
-    Boolean? dv_diploid_sampling_in_haplotypes
+    Boolean? diploid_sampling_in_haplotypes
+    Boolean dv_add_ins_size_channel = true
     String dv_dummy_input_for_call_caching = ""
     Int dv_ensemble_size = 0
-    Boolean? dv_include_reference_in_haplotypes
+    Boolean dv_keep_duplicates = true
     Int dv_max_reads_per_partition = 1500
     Int dv_min_base_quality = 5
     Float dv_min_fraction_single_strand_non_snps = 0.15
     Int dv_min_mapping_quality = 5
+    Int dv_min_variant_quality_exome_hmer_indels = 20
+    Int dv_min_variant_quality_hmer_indels = 5
+    Int dv_min_variant_quality_non_hmer_indels = 0
+    Int dv_min_variant_quality_snps = 0
     File? dv_model_onnx
     File? dv_model_serialized
-    Int? dv_num_haplotypes
     Int dv_num_shards = 40
+    Array[Int] dv_optimal_coverages = [50]
     Int dv_preemptible_tries = 1
-    File? dv_ref_gbz_for_haplotypes
-    File? dv_ref_hapl
-    Boolean dv_run_haplotype_sampling = false
     Int dv_scatter_intervals_break = 10000000
     Boolean dv_single_strand_filter = false
     String? dv_ug_make_examples_extra_args
@@ -99,10 +101,13 @@ workflow GermlinePipeline {
     Int? gq_resolution_override
     Float? h_indel_allele_frequency_ratio
     Float? h_indel_vaf_to_pass
+    File? haplotype_alignment_reference_fasta
+    File? haplotype_alignment_reference_fasta_index
+    String? haplotype_minimap_extra_args
     Int hard_qual_filter = 1
+    Boolean? include_reference_in_haplotypes
     String? input_flow_order
     String? intervals_string
-    Boolean keep_duplicates = true
     Boolean log_make_examples_progress = false
     Boolean? make_gvcf
     Float min_fraction_hmer_indels = 0.12
@@ -112,13 +117,9 @@ workflow GermlinePipeline {
     Int min_read_count_hmer_indels = 2
     Int min_read_count_non_hmer_indels = 2
     Int min_read_count_snps = 2
-    Int min_variant_quality_exome_hmer_indels = 20
-    Int min_variant_quality_hmer_indels = 5
-    Int min_variant_quality_non_hmer_indels = 0
-    Int min_variant_quality_snps = 0
     Boolean? model_is_gpu_ensemble
     Boolean? normalize_strand_bias
-    Array[Int] optimal_coverages = [50]
+    Int? num_haplotypes
     Int? optimization_level
     Boolean output_call_variants_tfrecords = false
     Boolean output_realignment = false
@@ -131,8 +132,11 @@ workflow GermlinePipeline {
     Boolean? recalibrate_vaf
     File? ref_dbsnp
     File? ref_dbsnp_index
+    File? ref_gbz_for_haplotypes
+    File? ref_hapl
     Float roh_af_default = 0.6
     File? roh_blacklist_override
+    Boolean run_haplotype_sampling = false
     Boolean run_ploidy_estimation = false
     Boolean run_roh = false
     Array[String] sex_chromosomes = ["chrX", "chrY", "X", "Y"]
@@ -145,7 +149,6 @@ workflow GermlinePipeline {
     String ug_post_processing_extra_args = ""
 
     # ---- CNV (GermlineCNVPipeline, wdls/germline_CNV_pipeline.wdl) ----
-    Array[File]? bed_graph
     String? chrX_name_override
     String? chrY_name_override
     Int? cnmops_mapq_override
@@ -155,14 +158,18 @@ workflow GermlinePipeline {
     Int? cnmops_window_length_override
     Boolean cnv_create_md5_checksum_outputs = false
     Int? cnv_preemptible_tries_override
-    Array[Int]? cnvpytor_window_length_override
     File? cohort_reads_count_matrix_override
     Int? cushion_size
-    Boolean? disable_mod_cnv
+    File? depth_annotation_override
+    Array[String]? depth_calling_regions
+    Boolean? enable_mod_cnv
     File? filtering_model
     Int? filtering_model_decision_threshold
     Int? min_pair_span
+    Int min_sv_length_to_integrate = 500
     File? ploidy_file
+    Boolean run_cnmops = false
+    String? sex_karyotype
     Boolean? skip_figure_generation
     Boolean? skip_filtering
     File? sv_calls_vcf
@@ -183,8 +190,9 @@ workflow GermlinePipeline {
     Int? homopolymer_length
     Array[File] input_tumor_crams = []
     Array[File] input_tumor_crams_indexes = []
-    Boolean is_paired_end = false
     File? known_hotspot_file
+    Float? max_chimeric_rate
+    Float? max_discordant_rate
     Int? max_num_haps
     Int? max_reads_per_working_area
     Int? min_base
@@ -243,20 +251,21 @@ workflow GermlinePipeline {
     Array[String]? gene_symbols
     File? input_vcf_file
     File? input_vcf_index_file
-    Boolean? pgx_diploid_sampling_in_haplotypes
-    Int? pgx_ensemble_size
-    Boolean? pgx_include_reference_in_haplotypes
-    Int? pgx_min_base_quality
+    Boolean pgx_add_ins_size_channel = true
+    Int pgx_ensemble_size = 5
+    Boolean? pgx_keep_duplicates
+    Int pgx_min_base_quality = 5
     Float? pgx_min_fraction_single_strand_non_snps
+    Int pgx_min_mapping_quality = 0
+    Int pgx_min_variant_quality_exome_hmer_indels = 7
+    Int pgx_min_variant_quality_hmer_indels = 5
+    Int pgx_min_variant_quality_non_hmer_indels = 0
+    Int pgx_min_variant_quality_snps = 0
     File? pgx_model_onnx
-    Int? pgx_num_haplotypes
+    Array[Int] pgx_optimal_coverages = [50]
     Int pgx_preemptible_tries = 1
-    File? pgx_ref_gbz_for_haplotypes
-    File? pgx_ref_hapl
-    Boolean? pgx_run_haplotype_sampling
     Boolean? pgx_single_strand_filter
     String? pgx_ug_make_examples_extra_args
-    Array[File]? ref_files_for_tarball
 
     # ---- SegDup (SegDupAnalysis, wdls/segdup.wdl) ----
     File? background_bed
@@ -274,8 +283,6 @@ workflow GermlinePipeline {
     #@wv run_variant_calling -> defined(recalibrate_vaf)
     #@wv run_variant_calling -> defined(normalize_strand_bias)
     #@wv run_cnv -> defined(skip_filtering)
-    #@wv run_cnv -> defined(bed_graph)
-    #@wv run_cnv -> defined(ploidy_file)
     #@wv run_cnv -> defined(cushion_size)
     #@wv run_sv -> defined(ua_parameters)
     #@wv run_sv -> defined(min_base)
@@ -293,18 +300,18 @@ workflow GermlinePipeline {
     #@wv run_sv -> defined(sv_scatter_intervals_break)
     #@wv run_str -> defined(variant_catalog)
     #@wv run_pgx -> defined(gene_symbols)
-    #@wv run_pgx -> defined(ref_files_for_tarball)
     #@wv run_segdup -> defined(background_bed)
     #@wv run_segdup -> defined(cn_model)
     #@wv run_segdup -> defined(n_threads)
     #@wv run_segdup -> defined(segdup_model_onnx)
+    #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy"}
     #@wv run_variant_calling -> (defined(dv_model_onnx) or defined(dv_model_serialized))
+    #@wv run_cnv and run_cnmops -> defined(ploidy_file)
     #@wv not(" " in base_file_name or "#" in base_file_name or "," in base_file_name)
     #@wv len(input_cram_bam_list) == len(input_cram_bam_index_list)
     #@wv len(input_cram_bam_list) > 0
     #@wv suffix(input_cram_bam_list) <= {".bam", ".cram"}
     #@wv suffix(input_cram_bam_index_list) <= {".bai", ".crai"}
-    #@wv reference_genome in {"hg38", "b37", "hg38_taps", "hg38_no_alt", "hg38_nist_v3_with_decoy"}
   }
 
   meta {
@@ -341,7 +348,7 @@ workflow GermlinePipeline {
       category: "param_optional"
     }
     run_cnv: {
-      help: "Run germline CNV calling (cn.MOPS + CNVpytor). Requires bed_graph and ploidy_file",
+      help: "Run germline CNV calling (cohort-free depth CNV caller)",
       type: "Boolean",
       category: "param_optional"
     }
@@ -376,7 +383,7 @@ workflow GermlinePipeline {
       category: "input_required"
     }
     reference_genome: {
-      help: "(shared: VariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Genome selector: hg38, b37, hg38_taps, hg38_nist_v3, hg38_nist_v3_with_decoy, hg38_no_alt, mm10, mm39. Default to hg38",
+      help: "Genome selector, shared by all stages. Only genomes that every stage supports are allowed. Allowed: hg38, hg38_nist_v3_with_decoy",
       type: "String",
       category: "input_optional"
     }
@@ -395,15 +402,15 @@ workflow GermlinePipeline {
       type: "Boolean",
       category: "param_advanced"
     }
+    is_paired_end: {
+      help: "Input reads are paired-end: read-pair scoring in SV haplotype rematching and discordant-pair CNV candidates",
+      type: "Boolean",
+      category: "param_optional"
+    }
     active_areas_min_base_quality: {
       help: "Minimum base quality for active areas detection",
       type: "Int",
       category: "param_optional"
-    }
-    add_ins_size_channel: {
-      help: "Use a channel with the insertion size (depends on the model).",
-      type: "Boolean",
-      category: "param_advanced"
     }
     allele_frequency_ratio: {
       help: "Minimal ratio between the allele frequency in tumor and normal for non h indels and snvs, for vcf filtering",
@@ -460,10 +467,15 @@ workflow GermlinePipeline {
       type: "Int",
       category: "param_optional"
     }
-    dv_diploid_sampling_in_haplotypes: {
-      help: "(VariantCalling) Use diploid sampling strategy for haplotype selection",
+    diploid_sampling_in_haplotypes: {
+      help: "Use diploid sampling strategy for haplotype selection",
       type: "Boolean",
       category: "param_optional"
+    }
+    dv_add_ins_size_channel: {
+      help: "(VariantCalling) Use a channel with the insertion size (depends on the model).",
+      type: "Boolean",
+      category: "param_advanced"
     }
     dv_dummy_input_for_call_caching: {
       help: "(VariantCalling) dummy_input_for_call_caching (forwarded to VariantCalling.dummy_input_for_call_caching)",
@@ -475,10 +487,10 @@ workflow GermlinePipeline {
       type: "Int",
       category: "param_optional"
     }
-    dv_include_reference_in_haplotypes: {
-      help: "(VariantCalling) Include the reference sequence in the sampled haplotypes",
+    dv_keep_duplicates: {
+      help: "(VariantCalling) Keep duplicated reads in the images. Do not use in high depth samples (e.g. WES).",
       type: "Boolean",
-      category: "param_optional"
+      category: "param_advanced"
     }
     dv_max_reads_per_partition: {
       help: "(VariantCalling) Maximal number of reads that are stored in memory when analyzing an active region",
@@ -500,6 +512,26 @@ workflow GermlinePipeline {
       type: "Int",
       category: "param_optional"
     }
+    dv_min_variant_quality_exome_hmer_indels: {
+      help: "(VariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS",
+      type: "Int",
+      category: "param_optional"
+    }
+    dv_min_variant_quality_hmer_indels: {
+      help: "(VariantCalling) Minimal h-mer indel quality in order to be labeled as PASS",
+      type: "Int",
+      category: "param_optional"
+    }
+    dv_min_variant_quality_non_hmer_indels: {
+      help: "(VariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS",
+      type: "Int",
+      category: "param_optional"
+    }
+    dv_min_variant_quality_snps: {
+      help: "(VariantCalling) Minimal snp variant quality in order to be labeled as PASS",
+      type: "Int",
+      category: "param_optional"
+    }
     dv_model_onnx: {
       help: "(VariantCalling) ONNX model used to build a TensorRT inference engine. Required unless model_serialized is supplied.",
       type: "File",
@@ -510,35 +542,20 @@ workflow GermlinePipeline {
       type: "File",
       category: "ref_optional"
     }
-    dv_num_haplotypes: {
-      help: "(VariantCalling) Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image.",
-      type: "Int",
-      category: "param_optional"
-    }
     dv_num_shards: {
       help: "(VariantCalling) Maximal number of intervals the genome is broken into when parallelizing the make_examples step",
       type: "Int",
+      category: "param_advanced"
+    }
+    dv_optimal_coverages: {
+      help: "(VariantCalling) Each sample is downsampled to the \"optimal coverage\" (dictated by the coverage of the training set). Downsampling method is determined by cap_at_optimal_coverage.",
+      type: "Array[Int]",
       category: "param_advanced"
     }
     dv_preemptible_tries: {
       help: "(VariantCalling) Number of preemptible tries",
       type: "Int",
       category: "param_advanced"
-    }
-    dv_ref_gbz_for_haplotypes: {
-      help: "(VariantCalling) Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
-      type: "File",
-      category: "ref_optional"
-    }
-    dv_ref_hapl: {
-      help: "(VariantCalling) Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
-      type: "File",
-      category: "ref_optional"
-    }
-    dv_run_haplotype_sampling: {
-      help: "(VariantCalling) Whether to run haplotype sampling to create pangenome haplotypes. Default: false",
-      type: "Boolean",
-      category: "param_optional"
     }
     dv_scatter_intervals_break: {
       help: "(VariantCalling) The length of the intervals for parallelization are multiples of scatter_intervals_break. This is also the maximal length of the intervals.",
@@ -585,9 +602,29 @@ workflow GermlinePipeline {
       type: "Float",
       category: "param_optional"
     }
+    haplotype_alignment_reference_fasta: {
+      help: "Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta)",
+      type: "File",
+      category: "ref_optional"
+    }
+    haplotype_alignment_reference_fasta_index: {
+      help: "Index (.fai) of haplotype_alignment_reference_fasta",
+      type: "File",
+      category: "ref_optional"
+    }
+    haplotype_minimap_extra_args: {
+      help: "Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring",
+      type: "String",
+      category: "param_optional"
+    }
     hard_qual_filter: {
       help: "Any variant with QUAL < hard_qual_filter will be discarded from the VCF file",
       type: "Int",
+      category: "param_optional"
+    }
+    include_reference_in_haplotypes: {
+      help: "Include the reference sequence in the sampled haplotypes",
+      type: "Boolean",
       category: "param_optional"
     }
     input_flow_order: {
@@ -599,11 +636,6 @@ workflow GermlinePipeline {
       help: "Regions for variant calling, in the format chrom:start-end. Multiple regions are separated by semi-colon. Takes precedence over override_target_intervals.",
       type: "String",
       category: "param_optional"
-    }
-    keep_duplicates: {
-      help: "Keep duplicated reads in the images. Do not use in high depth samples (e.g. WES).",
-      type: "Boolean",
-      category: "param_advanced"
     }
     log_make_examples_progress: {
       help: "Cause make_examples to output detailed progress information (for debugging)",
@@ -650,26 +682,6 @@ workflow GermlinePipeline {
       type: "Int",
       category: "param_optional"
     }
-    min_variant_quality_exome_hmer_indels: {
-      help: "Minimal non-h-mer indel quality in order to be labeled as PASS",
-      type: "Int",
-      category: "param_optional"
-    }
-    min_variant_quality_hmer_indels: {
-      help: "Minimal h-mer indel quality in order to be labeled as PASS",
-      type: "Int",
-      category: "param_optional"
-    }
-    min_variant_quality_non_hmer_indels: {
-      help: "Minimal non-h-mer indel quality in order to be labeled as PASS",
-      type: "Int",
-      category: "param_optional"
-    }
-    min_variant_quality_snps: {
-      help: "Minimal snp variant quality in order to be labeled as PASS",
-      type: "Int",
-      category: "param_optional"
-    }
     model_is_gpu_ensemble: {
       help: "Use a dynamic ensemble_k ONNX model for both passes: call_variants freezes first-pass k to 1 and second-pass k to ensemble_size. Leave false for ordinary models to retain local second-pass subpasses.",
       type: "Boolean",
@@ -680,10 +692,10 @@ workflow GermlinePipeline {
       type: "Boolean",
       category: "param_advanced"
     }
-    optimal_coverages: {
-      help: "Each sample is downsampled to the \"optimal coverage\" (dictated by the coverage of the training set). Downsampling method is determined by cap_at_optimal_coverage.",
-      type: "Array[Int]",
-      category: "param_advanced"
+    num_haplotypes: {
+      help: "Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image.",
+      type: "Int",
+      category: "param_optional"
     }
     optimization_level: {
       help: "TensorRT builder optimization level (0-5) used by call_variants when building the engine. Defaults to 1 for germline and 5 for somatic runs.",
@@ -745,6 +757,16 @@ workflow GermlinePipeline {
       type: "File",
       category: "ref_optional"
     }
+    ref_gbz_for_haplotypes: {
+      help: "Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
+      type: "File",
+      category: "ref_optional"
+    }
+    ref_hapl: {
+      help: "Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
+      type: "File",
+      category: "ref_optional"
+    }
     roh_af_default: {
       help: "Alternate allele frequency assumed for every marker by the ROH caller, in place of a population frequency table",
       type: "Float",
@@ -754,6 +776,11 @@ workflow GermlinePipeline {
       help: "BED of alignment-artefact regions to exclude from the reported runs of homozygosity, overriding the genome default (ENCODE blacklist v2)",
       type: "File",
       category: "ref_optional"
+    }
+    run_haplotype_sampling: {
+      help: "Whether to run haplotype sampling to create pangenome haplotypes. Default: false",
+      type: "Boolean",
+      category: "param_optional"
     }
     run_ploidy_estimation: {
       help: "Run VCF-based ploidy estimation and chrX/Y haploid conversion for germline samples. Default: false; enabled by germline use cases.",
@@ -805,23 +832,18 @@ workflow GermlinePipeline {
       type: "String",
       category: "param_optional"
     }
-    bed_graph: {
-      help: "Previously calculated input bedGraph files holding the coverage per base (outputs with the sequencing data).",
-      type: "Array[File]",
-      category: "input_optional"
-    }
     chrX_name_override: {
-      help: "Name of the X chromosome in the cohort reads count matrix, needed for the ploidy correction. By default derived from reference_genome ('X' for b37, 'chrX' otherwise)",
+      help: "Name of the X chromosome. By default derived from reference_genome ('X' for b37, 'chrX' otherwise)",
       type: "String",
       category: "param_advanced"
     }
     chrY_name_override: {
-      help: "Name of the Y chromosome in the cohort reads count matrix, needed for the ploidy correction. By default derived from reference_genome ('Y' for b37, 'chrY' otherwise)",
+      help: "Name of the Y chromosome. By default derived from reference_genome ('Y' for b37, 'chrY' otherwise)",
       type: "String",
       category: "param_advanced"
     }
     cnmops_mapq_override: {
-      help: "Reads mapping-quality cutoff for coverage aggregation used in cn.mops, default value is 1",
+      help: "Minimum mapping quality of the reads in the cn.mops coverage bedGraph, default value is 1",
       type: "Int",
       category: "param_advanced"
     }
@@ -855,23 +877,28 @@ workflow GermlinePipeline {
       type: "Int",
       category: "input_optional"
     }
-    cnvpytor_window_length_override: {
-      help: "Window length on which the read counts will be aggregated, default value is [500,2500]",
-      type: "Array[Int]",
-      category: "param_advanced"
-    }
     cohort_reads_count_matrix_override: {
-      help: "GenomicRanges object of the cohort reads count matrix in rds file format. By default the cohort matching reference_genome is taken from the genome resources.",
+      help: "cn.mops cohort reads count matrix (rds) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort",
       type: "File",
       category: "input_optional"
     }
     cushion_size: {
-      help: "Cushion size around CNV breakpoints for split-read analysis and jump alignment analysis",
+      help: "Cushion size around CNV breakpoints for split-read and discordant-pair analysis",
       type: "Int",
       category: "param_optional"
     }
-    disable_mod_cnv: {
-      help: "whether to call moderate cnvs (Fold-Change~1.5 will be tagged as CN2.5 and Fold-Change~0.7 will be tagged as CN1.5). Default is: True",
+    depth_annotation_override: {
+      help: "Prebuilt reference annotation for the depth CNV caller (parquet from build_depth_annotation: GC, N, low-mappability and segdup fraction per 100 bp). Default: built in the run from the reference and the GIAB stratification BEDs",
+      type: "File",
+      category: "input_optional"
+    }
+    depth_calling_regions: {
+      help: "Call CNVs only in these regions, e.g. [\"chr1:1-12950000\"] (1-based, inclusive) or [\"chr9\"], for an input that covers only part of the genome. By default the whole genome (autosomes, chrX and chrY) is called",
+      type: "Array[String]",
+      category: "param_advanced"
+    }
+    enable_mod_cnv: {
+      help: "With run_cnmops: also call moderate CNVs in cn.mops (fold change ~0.7 tagged as CN1.5, ~1.5 as CN2.5). Default is: true",
       type: "Boolean",
       category: "param_advanced"
     }
@@ -890,10 +917,25 @@ workflow GermlinePipeline {
       type: "Int",
       category: "param_optional"
     }
+    min_sv_length_to_integrate: {
+      help: "Minimum length (bp) of the SV DEL / DUP calls merged with the CNV calls when sv_calls_vcf is given; shorter SV calls are kept unmerged. Default is 500, the minimum CNV call length",
+      type: "Int",
+      category: "param_optional"
+    }
     ploidy_file: {
-      help: "X chromosome ploidy of the cohort and the additional sample. Each sample is represented on a number on a separate row. Ploidy of the default cohort can be found in the template. The last row corresponds to the sample being called. Genome independent.",
+      help: "cn.mops ploidy file of the cohort plus this sample (plus_male / plus_female), required with run_cnmops",
       type: "File",
       category: "input_optional"
+    }
+    run_cnmops: {
+      help: "Also run cn.mops with the genome's cohort and add its calls as candidates, default false",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    sex_karyotype: {
+      help: "Sex karyotype (XX, XY, XXY, XYY, X0, XXX, XXXY): one X makes chrX haploid, a Y makes chrY haploid, no Y leaves chrY not called. Default: inferred from depth; if ambiguous, chrX and chrY are not called",
+      type: "String",
+      category: "param_optional"
     }
     skip_figure_generation: {
       help: "Skip CNV calls figure generation. Default is: False",
@@ -985,15 +1027,20 @@ workflow GermlinePipeline {
       type: "Array[File]",
       category: "optional"
     }
-    is_paired_end: {
-      help: "Input reads are paired-end; enables read-pair scoring in haplotype rematching",
-      type: "Boolean",
-      category: "optional"
-    }
     known_hotspot_file: {
       help: "gripss paramter: Known locations that are hot spot for SVs (see https://github.com/hartwigmedical/hmftools/tree/master/linx), filtered less stringently",
       type: "File",
       category: "optional"
+    }
+    max_chimeric_rate: {
+      help: "Abort the pipeline if the chimeric read rate (Picard PCT_CHIMERAS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
+      type: "Float",
+      category: "input_advanced"
+    }
+    max_discordant_rate: {
+      help: "Paired-end only: abort the pipeline if the discordant read rate (Picard PCT_PF_READS_IMPROPER_PAIRS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
+      type: "Float",
+      category: "input_advanced"
     }
     max_num_haps: {
       help: "Assembly parameter: Maximum number of haplotypes showing an evidence of SV to report",
@@ -1255,8 +1302,8 @@ workflow GermlinePipeline {
       type: "File",
       category: "input_optional"
     }
-    pgx_diploid_sampling_in_haplotypes: {
-      help: "(PGx) EfficientDV: use diploid sampling for haplotypes",
+    pgx_add_ins_size_channel: {
+      help: "(PGx) EfficientDV: use a channel with the insertion size (depends on the model)",
       type: "Boolean",
       category: "input_advanced"
     }
@@ -1265,13 +1312,13 @@ workflow GermlinePipeline {
       type: "Int",
       category: "input_advanced"
     }
-    pgx_include_reference_in_haplotypes: {
-      help: "(PGx) EfficientDV: include the reference among sampled haplotypes",
+    pgx_keep_duplicates: {
+      help: "(PGx) EfficientDV: keep duplicate-marked reads (default false)",
       type: "Boolean",
       category: "input_advanced"
     }
     pgx_min_base_quality: {
-      help: "(PGx) EfficientDV: minimum base quality",
+      help: "(PGx) EfficientDV: minimum base quality (default 5)",
       type: "Int",
       category: "input_advanced"
     }
@@ -1280,35 +1327,45 @@ workflow GermlinePipeline {
       type: "Float",
       category: "input_advanced"
     }
+    pgx_min_mapping_quality: {
+      help: "(PGx) EfficientDV: minimum mapping quality (default 0 so variants are called in homologous regions such as CYP2D6)",
+      type: "Int",
+      category: "input_advanced"
+    }
+    pgx_min_variant_quality_exome_hmer_indels: {
+      help: "(PGx) EfficientDV: minimal h-mer indel quality (exome) in order to be labeled as PASS",
+      type: "Int",
+      category: "input_advanced"
+    }
+    pgx_min_variant_quality_hmer_indels: {
+      help: "(PGx) EfficientDV: minimal h-mer indel quality in order to be labeled as PASS",
+      type: "Int",
+      category: "input_advanced"
+    }
+    pgx_min_variant_quality_non_hmer_indels: {
+      help: "(PGx) EfficientDV: minimal non-h-mer indel quality in order to be labeled as PASS",
+      type: "Int",
+      category: "input_advanced"
+    }
+    pgx_min_variant_quality_snps: {
+      help: "(PGx) EfficientDV: minimal SNP quality in order to be labeled as PASS",
+      type: "Int",
+      category: "input_advanced"
+    }
     pgx_model_onnx: {
       help: "(PGx) TensorRT model for calling variants (onnx format)",
       type: "File",
       category: "input_optional"
     }
-    pgx_num_haplotypes: {
-      help: "(PGx) EfficientDV: number of haplotypes to sample",
-      type: "Int",
+    pgx_optimal_coverages: {
+      help: "(PGx) EfficientDV: reads are downsampled to this coverage (dictated by the coverage of the model's training set)",
+      type: "Array[Int]",
       category: "input_advanced"
     }
     pgx_preemptible_tries: {
       help: "(PGx) Number of preemptible tries",
       type: "Int",
       category: "param_advanced"
-    }
-    pgx_ref_gbz_for_haplotypes: {
-      help: "(PGx) EfficientDV: pangenome graph (.gbz) file, required when run_haplotype_sampling is true",
-      type: "File",
-      category: "input_advanced"
-    }
-    pgx_ref_hapl: {
-      help: "(PGx) EfficientDV: pangenome haplotypes (.hapl) file, required when run_haplotype_sampling is true",
-      type: "File",
-      category: "input_advanced"
-    }
-    pgx_run_haplotype_sampling: {
-      help: "(PGx) EfficientDV: run haplotype sampling to create pangenome haplotypes (enabled by the PE use-case)",
-      type: "Boolean",
-      category: "input_advanced"
     }
     pgx_single_strand_filter: {
       help: "(PGx) EfficientDV: enable single-strand filtering (default set by template)",
@@ -1319,11 +1376,6 @@ workflow GermlinePipeline {
       help: "(PGx) EfficientDV: extra args passed to make_examples (channels / max-ins-size for PE)",
       type: "String",
       category: "input_advanced"
-    }
-    ref_files_for_tarball: {
-      help: "List of references for CreateReferenceCache task.",
-      type: "Array[File]",
-      category: "input_optional"
     }
     background_bed: {
       help: "Background regions (non-segmental duplicated) for CNV calling, see template and `parascopy`",
@@ -1466,87 +1518,72 @@ workflow GermlinePipeline {
       category: "output"
     }
     cnv_cnmops_cnv_calls_bed: {
-      help: "CNMOPS CNV calls in bed format (only when run_cnv)",
+      help: "CNMOPS CNV calls in bed format (only with run_cnmops) (only when run_cnv)",
       type: "File",
       category: "output"
     }
     cnv_cnmops_vcf: {
-      help: "CNMOPS CNV calls in VCF format (only when run_cnv)",
+      help: "CNMOPS CNV calls in VCF format (only with run_cnmops) (only when run_cnv)",
       type: "File",
       category: "output"
     }
     cnv_cnmops_cnv_calls_vcf_index: {
-      help: "Index file for the CNMOPS CNV calls VCF (only when run_cnv)",
+      help: "Index file for the CNMOPS CNV calls VCF (only with run_cnmops) (only when run_cnv)",
       type: "File",
       category: "output"
     }
-    cnv_cnvpytor_cnv_calls_bed: {
-      help: "CNVpytor CNV calls in bed format (only when run_cnv)",
+    cnv_depth_cnv_calls_vcf: {
+      help: "Depth CNV calls before split-read candidates, evidence and filtering, in VCF format (only when run_cnv)",
       type: "File",
       category: "output"
     }
-    cnv_cnvpytor_vcf: {
-      help: "CNVpytor CNV calls in VCF format (only when run_cnv)",
-      type: "File",
-      category: "output"
-    }
-    cnv_cnvpytor_cnv_calls_vcf_index: {
-      help: "Index file for the CNVpytor CNV calls VCF (only when run_cnv)",
+    cnv_depth_cnv_calls_vcf_index: {
+      help: "Index file for the depth CNV calls VCF (only when run_cnv)",
       type: "File",
       category: "output"
     }
     cnv_bed: {
-      help: "Final (combined) CNV calls in bed format (only when run_cnv)",
+      help: "Final CNV calls in bed format (only when run_cnv)",
       type: "File",
       category: "output"
     }
     cnv_vcf: {
-      help: "Combined CNV calls in vcf format (only when run_cnv)",
+      help: "Final CNV calls in vcf format (only when run_cnv)",
       type: "File",
       category: "output"
     }
     cnv_vcf_index: {
-      help: "Index of the combined CNV calls in vcf format (only when run_cnv)",
+      help: "Index of the final CNV calls in vcf format (only when run_cnv)",
       type: "File",
       category: "output"
     }
     cnv_split_read_evidence: {
-      help: "BAM file with split read evidence supporting combined CNV calls (only when run_cnv)",
+      help: "BAM file with split read and discordant pair evidence supporting the CNV calls (only when run_cnv)",
       type: "File",
       category: "output"
     }
     cnv_split_read_evidence_index: {
-      help: "Index file for the BAM with split read evidence supporting combined CNV calls (only when run_cnv)",
+      help: "Index file for the BAM with split read evidence supporting the CNV calls (only when run_cnv)",
       type: "File",
       category: "output"
     }
-    cnv_realign_read_evidence: {
-      help: "BAM file with read evidence supporting combined CNV calls (only when run_cnv)",
-      type: "File",
-      category: "output"
-    }
-    cnv_realign_read_evidence_index: {
-      help: "Index file for the BAM with read evidence supporting combined CNV calls (only when run_cnv)",
-      type: "File",
-      category: "output"
-    }
-    cnv_combine_read_scores_csv: {
-      help: "CSV file with jalign scores for each read (only when run_cnv)",
+    cnv_depth_coverage: {
+      help: "100 bp read depth of the sample (mosdepth regions, all reads) (only when run_cnv)",
       type: "File",
       category: "output"
     }
     cnv_combined_coverage_plot: {
-      help: "CNV coverage plot for combined calls in JPEG format (only generated if skip_figure_generation is false) (only when run_cnv)",
+      help: "CNV coverage plot in JPEG format (only generated if skip_figure_generation is false and sv_calls_vcf is not given) (only when run_cnv)",
       type: "File",
       category: "output"
     }
     cnv_combined_dup_del_plot: {
-      help: "Duplication and deletion calls plot for combined calls in JPEG format (only generated if skip_figure_generation is false) (only when run_cnv)",
+      help: "Duplication and deletion calls plot in JPEG format (only generated if skip_figure_generation is false and sv_calls_vcf is not given) (only when run_cnv)",
       type: "File",
       category: "output"
     }
     cnv_combined_copy_number_plot: {
-      help: "Copy number calls plot for combined calls in JPEG format (only generated if skip_figure_generation is false) (only when run_cnv)",
+      help: "Copy number calls plot in JPEG format (only generated if skip_figure_generation is false and sv_calls_vcf is not given) (only when run_cnv)",
       type: "File",
       category: "output"
     }
@@ -1778,7 +1815,7 @@ workflow GermlinePipeline {
         no_address_override = no_address_override,
         make_gvcf = select_first([make_gvcf]),
         recalibrate_vaf = select_first([recalibrate_vaf]),
-        run_haplotype_sampling = dv_run_haplotype_sampling,
+        run_haplotype_sampling = run_haplotype_sampling,
         num_shards = dv_num_shards,
         scatter_intervals_break = dv_scatter_intervals_break,
         override_target_intervals = override_target_intervals,
@@ -1802,12 +1839,12 @@ workflow GermlinePipeline {
         p_error = p_error,
         gq_resolution_override = gq_resolution_override,
         gq_bins = gq_bins,
-        optimal_coverages = optimal_coverages,
+        optimal_coverages = dv_optimal_coverages,
         cap_at_optimal_coverage = cap_at_optimal_coverage,
         output_realignment = output_realignment,
         single_strand_filter = dv_single_strand_filter,
-        keep_duplicates = keep_duplicates,
-        add_ins_size_channel = add_ins_size_channel,
+        keep_duplicates = dv_keep_duplicates,
+        add_ins_size_channel = dv_add_ins_size_channel,
         ug_make_examples_extra_args = dv_ug_make_examples_extra_args,
         log_make_examples_progress = log_make_examples_progress,
         normalize_strand_bias = select_first([normalize_strand_bias]),
@@ -1815,11 +1852,14 @@ workflow GermlinePipeline {
         germline_vcf = germline_vcf,
         pangenome_haplotypes = pangenome_haplotypes,
         pangenome_haplotypes_index = pangenome_haplotypes_index,
-        ref_gbz_for_haplotypes = dv_ref_gbz_for_haplotypes,
-        ref_hapl = dv_ref_hapl,
-        num_haplotypes = dv_num_haplotypes,
-        include_reference_in_haplotypes = dv_include_reference_in_haplotypes,
-        diploid_sampling_in_haplotypes = dv_diploid_sampling_in_haplotypes,
+        haplotype_alignment_reference_fasta = haplotype_alignment_reference_fasta,
+        haplotype_alignment_reference_fasta_index = haplotype_alignment_reference_fasta_index,
+        haplotype_minimap_extra_args = haplotype_minimap_extra_args,
+        ref_gbz_for_haplotypes = ref_gbz_for_haplotypes,
+        ref_hapl = ref_hapl,
+        num_haplotypes = num_haplotypes,
+        include_reference_in_haplotypes = include_reference_in_haplotypes,
+        diploid_sampling_in_haplotypes = diploid_sampling_in_haplotypes,
         background_cram_files = background_cram_files,
         background_cram_index_files = background_cram_index_files,
         model_onnx = dv_model_onnx,
@@ -1832,10 +1872,10 @@ workflow GermlinePipeline {
         strong_call_threshold = strong_call_threshold,
         ensemble_size = dv_ensemble_size,
         ensemble_reference_rows = ensemble_reference_rows,
-        min_variant_quality_hmer_indels = min_variant_quality_hmer_indels,
-        min_variant_quality_non_hmer_indels = min_variant_quality_non_hmer_indels,
-        min_variant_quality_snps = min_variant_quality_snps,
-        min_variant_quality_exome_hmer_indels = min_variant_quality_exome_hmer_indels,
+        min_variant_quality_hmer_indels = dv_min_variant_quality_hmer_indels,
+        min_variant_quality_non_hmer_indels = dv_min_variant_quality_non_hmer_indels,
+        min_variant_quality_snps = dv_min_variant_quality_snps,
+        min_variant_quality_exome_hmer_indels = dv_min_variant_quality_exome_hmer_indels,
         hard_qual_filter = hard_qual_filter,
         allele_frequency_ratio = allele_frequency_ratio,
         h_indel_vaf_to_pass = h_indel_vaf_to_pass,
@@ -1871,25 +1911,29 @@ workflow GermlinePipeline {
         monitoring_script_input = monitoring_script_input,
         cloud_provider_override = cloud_provider_override,
         no_address_override = no_address_override,
+        is_paired_end = is_paired_end,
         skip_filtering = select_first([skip_filtering]),
         filtering_model = filtering_model,
         filtering_model_decision_threshold = filtering_model_decision_threshold,
+        sex_karyotype = sex_karyotype,
+        depth_annotation_override = depth_annotation_override,
+        depth_calling_regions = depth_calling_regions,
+        chrX_name_override = chrX_name_override,
+        chrY_name_override = chrY_name_override,
+        cushion_size = select_first([cushion_size]),
+        min_pair_span = min_pair_span,
+        run_cnmops = run_cnmops,
+        ploidy_file = ploidy_file,
+        cohort_reads_count_matrix_override = cohort_reads_count_matrix_override,
         cnmops_mapq_override = cnmops_mapq_override,
         cnmops_window_length_override = cnmops_window_length_override,
         cnmops_parallel_override = cnmops_parallel_override,
-        bed_graph = select_first([bed_graph]),
-        cohort_reads_count_matrix_override = cohort_reads_count_matrix_override,
-        ploidy_file = select_first([ploidy_file]),
         cnmops_min_width_value_override = cnmops_min_width_value_override,
         cnmops_min_cnv_length_override = cnmops_min_cnv_length_override,
-        disable_mod_cnv = disable_mod_cnv,
-        chrX_name_override = chrX_name_override,
-        chrY_name_override = chrY_name_override,
-        cnvpytor_window_length_override = cnvpytor_window_length_override,
-        cushion_size = select_first([cushion_size]),
-        min_pair_span = min_pair_span,
+        enable_mod_cnv = enable_mod_cnv,
         sv_calls_vcf = sv_calls_vcf,
         sv_calls_vcf_index = sv_calls_vcf_index,
+        min_sv_length_to_integrate = min_sv_length_to_integrate,
         skip_figure_generation = skip_figure_generation,
         preemptible_tries_override = cnv_preemptible_tries_override,
         create_md5_checksum_outputs = cnv_create_md5_checksum_outputs
@@ -1906,6 +1950,7 @@ workflow GermlinePipeline {
         reference_genome = reference_genome,
         monitoring_script_input = monitoring_script_input,
         cloud_provider_override = cloud_provider_override,
+        is_paired_end = is_paired_end,
         input_tumor_crams = input_tumor_crams,
         input_tumor_crams_indexes = input_tumor_crams_indexes,
         ua_parameters = select_first([ua_parameters]),
@@ -1921,7 +1966,6 @@ workflow GermlinePipeline {
         min_indel_sc_size_to_include = min_indel_sc_size_to_include,
         min_mismatch_count_to_include = min_mismatch_count_to_include,
         homopolymer_length = select_first([homopolymer_length]),
-        is_paired_end = is_paired_end,
         config_file_string = select_first([config_file_string]),
         blacklist_bed = blacklist_bed,
         reference_name = select_first([reference_name]),
@@ -1947,7 +1991,9 @@ workflow GermlinePipeline {
         germline_link_variants_memory_override = germline_link_variants_memory_override,
         scatter_intervals_break = select_first([sv_scatter_intervals_break]),
         dummy_input_for_call_caching = sv_dummy_input_for_call_caching,
-        create_md5_checksum_outputs = sv_create_md5_checksum_outputs
+        create_md5_checksum_outputs = sv_create_md5_checksum_outputs,
+        max_chimeric_rate = max_chimeric_rate,
+        max_discordant_rate = max_discordant_rate
     }
   }
 
@@ -2012,19 +2058,20 @@ workflow GermlinePipeline {
         input_vcf_file = input_vcf_file,
         input_vcf_index_file = input_vcf_index_file,
         model_onnx = pgx_model_onnx,
-        run_haplotype_sampling = pgx_run_haplotype_sampling,
-        ref_hapl = pgx_ref_hapl,
-        ref_gbz_for_haplotypes = pgx_ref_gbz_for_haplotypes,
-        num_haplotypes = pgx_num_haplotypes,
-        include_reference_in_haplotypes = pgx_include_reference_in_haplotypes,
-        diploid_sampling_in_haplotypes = pgx_diploid_sampling_in_haplotypes,
         ensemble_size = pgx_ensemble_size,
         single_strand_filter = pgx_single_strand_filter,
         min_base_quality = pgx_min_base_quality,
+        min_mapping_quality = pgx_min_mapping_quality,
+        keep_duplicates = pgx_keep_duplicates,
+        add_ins_size_channel = pgx_add_ins_size_channel,
         min_fraction_single_strand_non_snps = pgx_min_fraction_single_strand_non_snps,
         ug_make_examples_extra_args = pgx_ug_make_examples_extra_args,
-        preemptible_tries = pgx_preemptible_tries,
-        ref_files_for_tarball = select_first([ref_files_for_tarball])
+        optimal_coverages = pgx_optimal_coverages,
+        min_variant_quality_hmer_indels = pgx_min_variant_quality_hmer_indels,
+        min_variant_quality_exome_hmer_indels = pgx_min_variant_quality_exome_hmer_indels,
+        min_variant_quality_non_hmer_indels = pgx_min_variant_quality_non_hmer_indels,
+        min_variant_quality_snps = pgx_min_variant_quality_snps,
+        preemptible_tries = pgx_preemptible_tries
     }
   }
 
@@ -2072,17 +2119,14 @@ workflow GermlinePipeline {
     File? cnv_cnmops_cnv_calls_bed = CNV.cnmops_cnv_calls_bed
     File? cnv_cnmops_vcf = CNV.cnmops_cnv_calls_vcf
     File? cnv_cnmops_cnv_calls_vcf_index = CNV.cnmops_cnv_calls_vcf_index
-    File? cnv_cnvpytor_cnv_calls_bed = CNV.cnvpytor_cnv_calls_bed
-    File? cnv_cnvpytor_vcf = CNV.cnvpytor_cnv_calls_vcf
-    File? cnv_cnvpytor_cnv_calls_vcf_index = CNV.cnvpytor_cnv_calls_vcf_index
+    File? cnv_depth_cnv_calls_vcf = CNV.depth_cnv_calls_vcf
+    File? cnv_depth_cnv_calls_vcf_index = CNV.depth_cnv_calls_vcf_index
     File? cnv_bed = CNV.combined_cnv_calls_bed
     File? cnv_vcf = CNV.combined_cnv_calls_bed_vcf
     File? cnv_vcf_index = CNV.combined_cnv_calls_bed_vcf_index
     File? cnv_split_read_evidence = CNV.split_read_evidence
     File? cnv_split_read_evidence_index = CNV.split_read_evidence_index
-    File? cnv_realign_read_evidence = CNV.realign_read_evidence
-    File? cnv_realign_read_evidence_index = CNV.realign_read_evidence_index
-    File? cnv_combine_read_scores_csv = CNV.combine_read_scores_csv
+    File? cnv_depth_coverage = CNV.depth_coverage
     File? cnv_combined_coverage_plot = CNV.combined_coverage_plot
     File? cnv_combined_dup_del_plot = CNV.combined_dup_del_plot
     File? cnv_combined_copy_number_plot = CNV.combined_copy_number_plot

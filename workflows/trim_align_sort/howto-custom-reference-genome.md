@@ -4,8 +4,8 @@
 ## Overview
 
 This version introduces reference bundles. Reference bundles are pre-defined sets of reference-specific files that are used by one or more workflows. Reference bundles make switching reference genome much easier.
-When running the workflow, you select a reference genome by setting the `reference_genome` input parameter to the name of the desired genome type. Currently, only `trim_align_sort` and `efficient_dv` workflows
-support reference bundles, but we are working on expanding this support.
+When running the workflow, you select a reference genome by setting the `reference_genome` input parameter to the name of the desired genome type. Support is being expanded workflow by workflow — a workflow
+uses reference bundles if it exposes a `reference_genome` input; the genome types it accepts are the ones listed in its `tasks/genome_resources.wdl`.
 
 ## Built-in Reference Genomes
 
@@ -18,6 +18,7 @@ The workflow supports a subset of the following reference genomes (check `tasks/
 | `hg38_taps`      | hg38 with Lambda/pUC19 methylation control references     |
 | `hg38_nist_v3`   | hg38 GIAB v3 (NIST) reference                             |
 | `hg38_nist_v3_with_decoy` | hg38 GIAB v3 (NIST) reference with hs38d1 decoy contigs |
+| `hg38_nist_v3_with_decoy_taps` | `hg38_nist_v3_with_decoy` with Lambda/pUC19 methylation control references |
 | `hg38_no_alt`    | hg38 analysis set without ALT contigs                     |
 | `hg38_rna_seq`   | hg38 without ALT/HLA/Decoy contigs (for RNA-seq)         |
 | `b37_ancient_dna`| b37 with pathogen references (for ancient DNA)            |

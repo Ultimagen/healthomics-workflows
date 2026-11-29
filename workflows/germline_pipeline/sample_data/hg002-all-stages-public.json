@@ -1,8 +1,5 @@
 {
     "GermlinePipeline.base_file_name": "NA24385-Z0027",
-    "GermlinePipeline.bed_graph": [
-        "s3://ultimagen-workflow-resources-us-east-1/sample_data/germline/NA24385-Z0027.bedgraph.gz"
-    ],
     "GermlinePipeline.input_cram_bam_index_list": [
         "s3://ultimagen-workflow-resources-us-east-1/sample_data/germline/NA24385-Z0027.cram.crai"
     ],
@@ -10,22 +7,30 @@
         "s3://ultimagen-workflow-resources-us-east-1/sample_data/germline/NA24385-Z0027.cram"
     ],
     "GermlinePipeline.variant_catalog": "s3://ultimagen-workflow-resources-us-east-1/sample_data/str_genotyper/clinical_variant_catalog.json",
-    "GermlinePipeline.add_ins_size_channel": true,
     "GermlinePipeline.background_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/segmental_duplications/background_regions/hg38.bg.bed.gz",
     "GermlinePipeline.cap_at_optimal_coverage": false,
     "GermlinePipeline.cn_model": "s3://ultimagen-workflow-resources-us-east-1/hg38/segmental_duplications/parascopy_model_261011/model.tar.gz",
     "GermlinePipeline.cnv_create_md5_checksum_outputs": false,
     "GermlinePipeline.config_file_string": "variantcalling.breakpointLowQuality = 120.0 variantcalling.breakendLowQuality = 120.0 variantcalling.writeFiltered = true variantcalling.requireReadPair = false variantcalling.requireSplitRead = false variantcalling.callUnassembledBreakends = true variantcalling.callUnassembledBreakpoints = true variantcalling.breakendMaxAssemblySupportBias = 100 variantcalling.breakpointMaxAssemblySupportBias = 100 variantcalling.includeSingleAssemblyFilter = false variantcalling.requiredReadAndAssemblyBreakpointOverlap = 5",
     "GermlinePipeline.cushion_size": 1500,
+    "GermlinePipeline.dv_add_ins_size_channel": true,
     "GermlinePipeline.dv_ensemble_size": 5,
+    "GermlinePipeline.dv_keep_duplicates": true,
     "GermlinePipeline.dv_min_fraction_single_strand_non_snps": 0.15,
+    "GermlinePipeline.dv_min_variant_quality_exome_hmer_indels": 7,
+    "GermlinePipeline.dv_min_variant_quality_hmer_indels": 5,
+    "GermlinePipeline.dv_min_variant_quality_non_hmer_indels": 0,
+    "GermlinePipeline.dv_min_variant_quality_snps": 0,
     "GermlinePipeline.dv_model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/v2.0/ultimagen-germline-wgs-solaris2-hg38-regnet-v2.0.gpu-ens.onnx",
     "GermlinePipeline.dv_num_shards": 50,
+    "GermlinePipeline.dv_optimal_coverages": [
+        70
+    ],
     "GermlinePipeline.dv_preemptible_tries": 2,
     "GermlinePipeline.dv_single_strand_filter": true,
     "GermlinePipeline.exclude_filters": "SHORT_SR_NORMAL",
-    "GermlinePipeline.filtering_model": "s3://ultimagen-workflow-resources-us-east-1/filtering_models/cnv_filtering_model_v1.7.4.pkl",
-    "GermlinePipeline.filtering_model_decision_threshold": 31,
+    "GermlinePipeline.filtering_model": "s3://ultimagen-workflow-resources-us-east-1/filtering_models/cnv_filtering_model_v2.0.0.pkl",
+    "GermlinePipeline.filtering_model_decision_threshold": 28,
     "GermlinePipeline.gene_symbols": [
         "ABCG2",
         "CACNA1S",
@@ -61,7 +66,6 @@
     },
     "GermlinePipeline.haploid": false,
     "GermlinePipeline.homopolymer_length": 10,
-    "GermlinePipeline.keep_duplicates": true,
     "GermlinePipeline.make_gvcf": true,
     "GermlinePipeline.max_num_haps": 40,
     "GermlinePipeline.max_reads_per_working_area": 50000,
@@ -74,32 +78,33 @@
     "GermlinePipeline.min_mismatch_count_to_include": "5",
     "GermlinePipeline.min_repeat": 1,
     "GermlinePipeline.min_score_ratio": 0.85,
-    "GermlinePipeline.min_variant_quality_exome_hmer_indels": 7,
-    "GermlinePipeline.min_variant_quality_hmer_indels": 5,
-    "GermlinePipeline.min_variant_quality_non_hmer_indels": 0,
-    "GermlinePipeline.min_variant_quality_snps": 0,
     "GermlinePipeline.model_is_gpu_ensemble": true,
     "GermlinePipeline.n_threads": 20,
     "GermlinePipeline.normalize_strand_bias": false,
-    "GermlinePipeline.optimal_coverages": [
-        70
-    ],
     "GermlinePipeline.output_detailed_csv": true,
     "GermlinePipeline.output_summary_csv": true,
-    "GermlinePipeline.pgx_model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/v1.9/ultima-usb4-amp_pcrfree-germline-model-v1.9.ckpt-420000.batch1500.onnx",
-    "GermlinePipeline.ploidy_file": "s3://ultimagen-workflow-resources-us-east-1/hg38/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.plus_male.ploidy",
+    "GermlinePipeline.pgx_add_ins_size_channel": true,
+    "GermlinePipeline.pgx_ensemble_size": 5,
+    "GermlinePipeline.pgx_keep_duplicates": false,
+    "GermlinePipeline.pgx_min_base_quality": 5,
+    "GermlinePipeline.pgx_min_mapping_quality": 0,
+    "GermlinePipeline.pgx_min_variant_quality_exome_hmer_indels": 7,
+    "GermlinePipeline.pgx_min_variant_quality_hmer_indels": 5,
+    "GermlinePipeline.pgx_min_variant_quality_non_hmer_indels": 0,
+    "GermlinePipeline.pgx_min_variant_quality_snps": 0,
+    "GermlinePipeline.pgx_model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/v2.0/ultimagen-germline-wgs-solaris2-hg38-regnet-v2.0.onnx",
+    "GermlinePipeline.pgx_optimal_coverages": [
+        70
+    ],
+    "GermlinePipeline.pgx_single_strand_filter": true,
     "GermlinePipeline.prefilter_query": "QUAL>120",
     "GermlinePipeline.realign_mapq": 60,
     "GermlinePipeline.recalibrate_vaf": false,
-    "GermlinePipeline.ref_files_for_tarball": [
-        "s3://ultimagen-workflow-resources-us-east-1/hg38/v0/Homo_sapiens_assembly38.fasta",
-        "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna",
-        "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/GRCh38_GIABv3_hs38d1.fasta"
-    ],
     "GermlinePipeline.ref_padding": 500,
     "GermlinePipeline.reference_genome": "hg38",
     "GermlinePipeline.reference_name": "38",
     "GermlinePipeline.report_micro_alleles": false,
+    "GermlinePipeline.run_cnmops": false,
     "GermlinePipeline.run_giraffe": false,
     "GermlinePipeline.run_ploidy_estimation": true,
     "GermlinePipeline.run_roh": true,
@@ -135,5 +140,5 @@
     "GermlinePipeline.run_pgx": true,
     "GermlinePipeline.run_segdup": true,
     "GermlinePipeline.cloud_provider_override": "aws",
-    "GermlinePipeline.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.0.sh"
+    "GermlinePipeline.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh"
 }

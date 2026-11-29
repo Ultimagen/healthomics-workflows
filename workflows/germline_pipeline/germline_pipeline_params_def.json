@@ -31,6 +31,22 @@
         "description": "Whether to save sample reads counts/cohort including sample/cnmops output data in hdf5 format (additionally to RDS format). Default is: False.",
         "optional": true
     },
+    "GermlinePipeline.CNV.CnmopsCoverage.merged_loci_bed": {
+        "description": "Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given.",
+        "optional": true
+    },
+    "GermlinePipeline.CNV.CnmopsCoverage.no_per_base": {
+        "description": "When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs.",
+        "optional": true
+    },
+    "GermlinePipeline.CNV.DepthTrack.merged_loci_bed": {
+        "description": "Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given.",
+        "optional": true
+    },
+    "GermlinePipeline.CNV.DepthTrack.per_base_bedgraph": {
+        "description": "Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false",
+        "optional": true
+    },
     "GermlinePipeline.PGx.EfficientDV.HaplotypeSampling.kmer_length": {
         "description": "K-mer length for KMC counting (default: 29)",
         "optional": true
@@ -41,10 +57,6 @@
     },
     "GermlinePipeline.PGx.EfficientDV.HaplotypeSampling.minimap2_preset": {
         "description": "Minimap2 preset for alignment (default: asm5)",
-        "optional": true
-    },
-    "GermlinePipeline.PGx.EfficientDV.HaplotypeSampling.minimap_extra_args": {
-        "description": "Additional extra arguments to pass to minimap2 (default: empty)",
         "optional": true
     },
     "GermlinePipeline.PGx.EfficientDV.HaplotypeSampling.step_size": {
@@ -95,6 +107,10 @@
         "description": "Minimal base quality for local assembly of haplotypes",
         "optional": true
     },
+    "GermlinePipeline.PGx.EfficientDV.diploid_sampling_in_haplotypes": {
+        "description": "Use diploid sampling strategy for haplotype selection",
+        "optional": true
+    },
     "GermlinePipeline.PGx.EfficientDV.ensemble_reference_rows": {
         "description": "Reference rows per band, passed to call_variants as --second-pass-reference-lines",
         "optional": true
@@ -119,8 +135,24 @@
         "description": "Minimal variant allele frequency for h-indels to not filter out by allele frequency ratio",
         "optional": true
     },
+    "GermlinePipeline.PGx.EfficientDV.haplotype_alignment_reference_fasta": {
+        "description": "Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta)",
+        "optional": true
+    },
+    "GermlinePipeline.PGx.EfficientDV.haplotype_alignment_reference_fasta_index": {
+        "description": "Index (.fai) of haplotype_alignment_reference_fasta",
+        "optional": true
+    },
+    "GermlinePipeline.PGx.EfficientDV.haplotype_minimap_extra_args": {
+        "description": "Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring",
+        "optional": true
+    },
     "GermlinePipeline.PGx.EfficientDV.hard_qual_filter": {
         "description": "Any variant with QUAL < hard_qual_filter will be discarded from the VCF file",
+        "optional": true
+    },
+    "GermlinePipeline.PGx.EfficientDV.include_reference_in_haplotypes": {
+        "description": "Include the reference sequence in the sampled haplotypes",
         "optional": true
     },
     "GermlinePipeline.PGx.EfficientDV.input_flow_order": {
@@ -179,6 +211,10 @@
         "description": "Whether to disable assigning external IP addresses to VMs (relevant for Google)",
         "optional": true
     },
+    "GermlinePipeline.PGx.EfficientDV.num_haplotypes": {
+        "description": "Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image.",
+        "optional": true
+    },
     "GermlinePipeline.PGx.EfficientDV.optimization_level": {
         "description": "TensorRT builder optimization level (0-5) used by call_variants when building the engine. Defaults to 1 for germline and 5 for somatic runs.",
         "optional": true
@@ -215,12 +251,24 @@
         "description": "DbSNP vcf index",
         "optional": true
     },
+    "GermlinePipeline.PGx.EfficientDV.ref_gbz_for_haplotypes": {
+        "description": "Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
+        "optional": true
+    },
+    "GermlinePipeline.PGx.EfficientDV.ref_hapl": {
+        "description": "Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
+        "optional": true
+    },
     "GermlinePipeline.PGx.EfficientDV.roh_af_default": {
         "description": "Alternate allele frequency assumed for every marker by the ROH caller, in place of a population frequency table",
         "optional": true
     },
     "GermlinePipeline.PGx.EfficientDV.roh_blacklist_override": {
         "description": "BED of alignment-artefact regions to exclude from the reported runs of homozygosity, overriding the genome default (ENCODE blacklist v2)",
+        "optional": true
+    },
+    "GermlinePipeline.PGx.EfficientDV.run_haplotype_sampling": {
+        "description": "Whether to run haplotype sampling to create pangenome haplotypes. Default: false",
         "optional": true
     },
     "GermlinePipeline.PGx.EfficientDV.run_ploidy_estimation": {
@@ -285,10 +333,6 @@
     },
     "GermlinePipeline.SegDup.DV.HaplotypeSampling.minimap2_preset": {
         "description": "Minimap2 preset for alignment (default: asm5)",
-        "optional": true
-    },
-    "GermlinePipeline.SegDup.DV.HaplotypeSampling.minimap_extra_args": {
-        "description": "Additional extra arguments to pass to minimap2 (default: empty)",
         "optional": true
     },
     "GermlinePipeline.SegDup.DV.HaplotypeSampling.step_size": {
@@ -377,6 +421,18 @@
     },
     "GermlinePipeline.SegDup.DV.h_indel_vaf_to_pass": {
         "description": "Minimal variant allele frequency for h-indels to not filter out by allele frequency ratio",
+        "optional": true
+    },
+    "GermlinePipeline.SegDup.DV.haplotype_alignment_reference_fasta": {
+        "description": "Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta)",
+        "optional": true
+    },
+    "GermlinePipeline.SegDup.DV.haplotype_alignment_reference_fasta_index": {
+        "description": "Index (.fai) of haplotype_alignment_reference_fasta",
+        "optional": true
+    },
+    "GermlinePipeline.SegDup.DV.haplotype_minimap_extra_args": {
+        "description": "Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring",
         "optional": true
     },
     "GermlinePipeline.SegDup.DV.hard_qual_filter": {
@@ -575,10 +631,6 @@
         "description": "Minimap2 preset for alignment (default: asm5)",
         "optional": true
     },
-    "GermlinePipeline.VariantCalling.HaplotypeSampling.minimap_extra_args": {
-        "description": "Additional extra arguments to pass to minimap2 (default: empty)",
-        "optional": true
-    },
     "GermlinePipeline.VariantCalling.HaplotypeSampling.step_size": {
         "description": "Sliding window step size for seqkit (default: 50000)",
         "optional": true
@@ -594,10 +646,6 @@
     "GermlinePipeline.active_areas_min_base_quality": {
         "description": "Minimum base quality for active areas detection",
         "optional": true
-    },
-    "GermlinePipeline.add_ins_size_channel": {
-        "description": "Use a channel with the insertion size (depends on the model).",
-        "optional": false
     },
     "GermlinePipeline.allele_frequency_ratio": {
         "description": "Minimal ratio between the allele frequency in tumor and normal for non h indels and snvs, for vcf filtering",
@@ -631,10 +679,6 @@
         "description": "(shared: VariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Prefix for name of all output files",
         "optional": false
     },
-    "GermlinePipeline.bed_graph": {
-        "description": "Previously calculated input bedGraph files holding the coverage per base (outputs with the sequencing data).",
-        "optional": true
-    },
     "GermlinePipeline.blacklist_bed": {
         "description": "Gridss blacklist file. When not provided, resolved per genome from genome_resources (sv_blacklist). Provide empty file to disable",
         "optional": true
@@ -664,11 +708,11 @@
         "optional": false
     },
     "GermlinePipeline.chrX_name_override": {
-        "description": "Name of the X chromosome in the cohort reads count matrix, needed for the ploidy correction. By default derived from reference_genome ('X' for b37, 'chrX' otherwise)",
+        "description": "Name of the X chromosome. By default derived from reference_genome ('X' for b37, 'chrX' otherwise)",
         "optional": true
     },
     "GermlinePipeline.chrY_name_override": {
-        "description": "Name of the Y chromosome in the cohort reads count matrix, needed for the ploidy correction. By default derived from reference_genome ('Y' for b37, 'chrY' otherwise)",
+        "description": "Name of the Y chromosome. By default derived from reference_genome ('Y' for b37, 'chrY' otherwise)",
         "optional": true
     },
     "GermlinePipeline.cloud_provider_override": {
@@ -680,7 +724,7 @@
         "optional": true
     },
     "GermlinePipeline.cnmops_mapq_override": {
-        "description": "Reads mapping-quality cutoff for coverage aggregation used in cn.mops, default value is 1",
+        "description": "Minimum mapping quality of the reads in the cn.mops coverage bedGraph, default value is 1",
         "optional": true
     },
     "GermlinePipeline.cnmops_min_cnv_length_override": {
@@ -707,12 +751,8 @@
         "description": "cnv_preemptible_tries_override",
         "optional": true
     },
-    "GermlinePipeline.cnvpytor_window_length_override": {
-        "description": "Window length on which the read counts will be aggregated, default value is [500,2500]",
-        "optional": true
-    },
     "GermlinePipeline.cohort_reads_count_matrix_override": {
-        "description": "GenomicRanges object of the cohort reads count matrix in rds file format. By default the cohort matching reference_genome is taken from the genome resources.",
+        "description": "cn.mops cohort reads count matrix (rds) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort",
         "optional": true
     },
     "GermlinePipeline.config_file_string": {
@@ -728,20 +768,28 @@
         "optional": true
     },
     "GermlinePipeline.cushion_size": {
-        "description": "Cushion size around CNV breakpoints for split-read analysis and jump alignment analysis",
+        "description": "Cushion size around CNV breakpoints for split-read and discordant-pair analysis",
         "optional": true
     },
     "GermlinePipeline.dbg_min_base_quality": {
         "description": "Minimal base quality for local assembly of haplotypes",
         "optional": true
     },
-    "GermlinePipeline.disable_mod_cnv": {
-        "description": "whether to call moderate cnvs (Fold-Change~1.5 will be tagged as CN2.5 and Fold-Change~0.7 will be tagged as CN1.5). Default is: True",
+    "GermlinePipeline.depth_annotation_override": {
+        "description": "Prebuilt reference annotation for the depth CNV caller (parquet from build_depth_annotation: GC, N, low-mappability and segdup fraction per 100 bp). Default: built in the run from the reference and the GIAB stratification BEDs",
         "optional": true
     },
-    "GermlinePipeline.dv_diploid_sampling_in_haplotypes": {
-        "description": "(VariantCalling) Use diploid sampling strategy for haplotype selection",
+    "GermlinePipeline.depth_calling_regions": {
+        "description": "Call CNVs only in these regions, e.g. [\"chr1:1-12950000\"] (1-based, inclusive) or [\"chr9\"], for an input that covers only part of the genome. By default the whole genome (autosomes, chrX and chrY) is called",
         "optional": true
+    },
+    "GermlinePipeline.diploid_sampling_in_haplotypes": {
+        "description": "Use diploid sampling strategy for haplotype selection",
+        "optional": true
+    },
+    "GermlinePipeline.dv_add_ins_size_channel": {
+        "description": "(VariantCalling) Use a channel with the insertion size (depends on the model).",
+        "optional": false
     },
     "GermlinePipeline.dv_dummy_input_for_call_caching": {
         "description": "dv_dummy_input_for_call_caching",
@@ -751,9 +799,9 @@
         "description": "(VariantCalling) Second-pass GPU ensemble k when model_is_gpu_ensemble is true, otherwise number of local subpasses. Values <= 1 disable second-pass inference; values >= 2 enable it.",
         "optional": true
     },
-    "GermlinePipeline.dv_include_reference_in_haplotypes": {
-        "description": "(VariantCalling) Include the reference sequence in the sampled haplotypes",
-        "optional": true
+    "GermlinePipeline.dv_keep_duplicates": {
+        "description": "(VariantCalling) Keep duplicated reads in the images. Do not use in high depth samples (e.g. WES).",
+        "optional": false
     },
     "GermlinePipeline.dv_max_reads_per_partition": {
         "description": "(VariantCalling) Maximal number of reads that are stored in memory when analyzing an active region",
@@ -771,6 +819,22 @@
         "description": "(VariantCalling) Minimum mapping quality for reads to appear in pileup images (input to CNN) and to be considered as supporting an alt-allele in candidate generation",
         "optional": true
     },
+    "GermlinePipeline.dv_min_variant_quality_exome_hmer_indels": {
+        "description": "(VariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS",
+        "optional": true
+    },
+    "GermlinePipeline.dv_min_variant_quality_hmer_indels": {
+        "description": "(VariantCalling) Minimal h-mer indel quality in order to be labeled as PASS",
+        "optional": true
+    },
+    "GermlinePipeline.dv_min_variant_quality_non_hmer_indels": {
+        "description": "(VariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS",
+        "optional": true
+    },
+    "GermlinePipeline.dv_min_variant_quality_snps": {
+        "description": "(VariantCalling) Minimal snp variant quality in order to be labeled as PASS",
+        "optional": true
+    },
     "GermlinePipeline.dv_model_onnx": {
         "description": "(VariantCalling) ONNX model used to build a TensorRT inference engine. Required unless model_serialized is supplied.",
         "optional": true
@@ -779,29 +843,17 @@
         "description": "(VariantCalling) Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass; GPU ensemble second-pass inference still requires model_onnx.",
         "optional": true
     },
-    "GermlinePipeline.dv_num_haplotypes": {
-        "description": "(VariantCalling) Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image.",
-        "optional": true
-    },
     "GermlinePipeline.dv_num_shards": {
         "description": "(VariantCalling) Maximal number of intervals the genome is broken into when parallelizing the make_examples step",
+        "optional": false
+    },
+    "GermlinePipeline.dv_optimal_coverages": {
+        "description": "(VariantCalling) Each sample is downsampled to the \"optimal coverage\" (dictated by the coverage of the training set). Downsampling method is determined by cap_at_optimal_coverage.",
         "optional": false
     },
     "GermlinePipeline.dv_preemptible_tries": {
         "description": "(VariantCalling) Number of preemptible tries",
         "optional": false
-    },
-    "GermlinePipeline.dv_ref_gbz_for_haplotypes": {
-        "description": "(VariantCalling) Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
-        "optional": true
-    },
-    "GermlinePipeline.dv_ref_hapl": {
-        "description": "(VariantCalling) Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
-        "optional": true
-    },
-    "GermlinePipeline.dv_run_haplotype_sampling": {
-        "description": "(VariantCalling) Whether to run haplotype sampling to create pangenome haplotypes. Default: false",
-        "optional": true
     },
     "GermlinePipeline.dv_scatter_intervals_break": {
         "description": "(VariantCalling) The length of the intervals for parallelization are multiples of scatter_intervals_break. This is also the maximal length of the intervals.",
@@ -813,6 +865,10 @@
     },
     "GermlinePipeline.dv_ug_make_examples_extra_args": {
         "description": "(VariantCalling) Additional arguments for make-examples tool",
+        "optional": true
+    },
+    "GermlinePipeline.enable_mod_cnv": {
+        "description": "With run_cnmops: also call moderate CNVs in cn.mops (fold change ~0.7 tagged as CN1.5, ~1.5 as CN2.5). Default is: true",
         "optional": true
     },
     "GermlinePipeline.ensemble_reference_rows": {
@@ -875,6 +931,18 @@
         "description": "Enable haploid mode: report single allele instead of diploid pairs. Use for X/Y chromosomes in males or haploid organisms.",
         "optional": true
     },
+    "GermlinePipeline.haplotype_alignment_reference_fasta": {
+        "description": "Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta)",
+        "optional": true
+    },
+    "GermlinePipeline.haplotype_alignment_reference_fasta_index": {
+        "description": "Index (.fai) of haplotype_alignment_reference_fasta",
+        "optional": true
+    },
+    "GermlinePipeline.haplotype_minimap_extra_args": {
+        "description": "Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring",
+        "optional": true
+    },
     "GermlinePipeline.hard_qual_filter": {
         "description": "Any variant with QUAL < hard_qual_filter will be discarded from the VCF file",
         "optional": true
@@ -893,6 +961,10 @@
     },
     "GermlinePipeline.homopolymer_length": {
         "description": "Realignment parameter: do realignment on homopolymeres longer than this value",
+        "optional": true
+    },
+    "GermlinePipeline.include_reference_in_haplotypes": {
+        "description": "Include the reference sequence in the sampled haplotypes",
         "optional": true
     },
     "GermlinePipeline.input_cram_bam_index_list": {
@@ -928,12 +1000,8 @@
         "optional": true
     },
     "GermlinePipeline.is_paired_end": {
-        "description": "Input reads are paired-end; enables read-pair scoring in haplotype rematching",
+        "description": "Input reads are paired-end: read-pair scoring in SV haplotype rematching and discordant-pair CNV candidates",
         "optional": true
-    },
-    "GermlinePipeline.keep_duplicates": {
-        "description": "Keep duplicated reads in the images. Do not use in high depth samples (e.g. WES).",
-        "optional": false
     },
     "GermlinePipeline.known_hotspot_file": {
         "description": "gripss paramter: Known locations that are hot spot for SVs (see https://github.com/hartwigmedical/hmftools/tree/master/linx), filtered less stringently",
@@ -945,6 +1013,14 @@
     },
     "GermlinePipeline.make_gvcf": {
         "description": "Whether to generate a gvcf. Default: False",
+        "optional": true
+    },
+    "GermlinePipeline.max_chimeric_rate": {
+        "description": "Abort the pipeline if the chimeric read rate (Picard PCT_CHIMERAS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
+        "optional": true
+    },
+    "GermlinePipeline.max_discordant_rate": {
+        "description": "Paired-end only: abort the pipeline if the discordant read rate (Picard PCT_PF_READS_IMPROPER_PAIRS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
         "optional": true
     },
     "GermlinePipeline.max_num_haps": {
@@ -1031,20 +1107,8 @@
         "description": "Minimum ratio of alignment score to the theoretical maximum score (read_length * match_score). Alignments below this threshold are filtered out. Range: 0.0-1.0, where 1.0 requires perfect alignment.",
         "optional": true
     },
-    "GermlinePipeline.min_variant_quality_exome_hmer_indels": {
-        "description": "Minimal non-h-mer indel quality in order to be labeled as PASS",
-        "optional": true
-    },
-    "GermlinePipeline.min_variant_quality_hmer_indels": {
-        "description": "Minimal h-mer indel quality in order to be labeled as PASS",
-        "optional": true
-    },
-    "GermlinePipeline.min_variant_quality_non_hmer_indels": {
-        "description": "Minimal non-h-mer indel quality in order to be labeled as PASS",
-        "optional": true
-    },
-    "GermlinePipeline.min_variant_quality_snps": {
-        "description": "Minimal snp variant quality in order to be labeled as PASS",
+    "GermlinePipeline.min_sv_length_to_integrate": {
+        "description": "Minimum length (bp) of the SV DEL / DUP calls merged with the CNV calls when sv_calls_vcf is given; shorter SV calls are kept unmerged. Default is 500, the minimum CNV call length",
         "optional": true
     },
     "GermlinePipeline.model_is_gpu_ensemble": {
@@ -1067,9 +1131,9 @@
         "description": "Whether to normalize the strand bias in the images. This is useful for WES calling, where target enrichment may introduce strand bias between alleles.",
         "optional": true
     },
-    "GermlinePipeline.optimal_coverages": {
-        "description": "Each sample is downsampled to the \"optimal coverage\" (dictated by the coverage of the training set). Downsampling method is determined by cap_at_optimal_coverage.",
-        "optional": false
+    "GermlinePipeline.num_haplotypes": {
+        "description": "Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image.",
+        "optional": true
     },
     "GermlinePipeline.optimization_level": {
         "description": "TensorRT builder optimization level (0-5) used by call_variants when building the engine. Defaults to 1 for germline and 5 for somatic runs.",
@@ -1123,48 +1187,56 @@
         "description": "Per-allele PCR-artefact filter (diploid): drop candidate alleles shorter than the major whose support is noise-like (binomial test), then genotype survivors. Long/expansion alleles kept. Default: on.",
         "optional": true
     },
-    "GermlinePipeline.pgx_diploid_sampling_in_haplotypes": {
-        "description": "(PGx) EfficientDV: use diploid sampling for haplotypes",
-        "optional": true
+    "GermlinePipeline.pgx_add_ins_size_channel": {
+        "description": "(PGx) EfficientDV: use a channel with the insertion size (depends on the model)",
+        "optional": false
     },
     "GermlinePipeline.pgx_ensemble_size": {
         "description": "(PGx) EfficientDV: number of augmented passes for ensemble inference (0 disables)",
-        "optional": true
+        "optional": false
     },
-    "GermlinePipeline.pgx_include_reference_in_haplotypes": {
-        "description": "(PGx) EfficientDV: include the reference among sampled haplotypes",
+    "GermlinePipeline.pgx_keep_duplicates": {
+        "description": "(PGx) EfficientDV: keep duplicate-marked reads (default false)",
         "optional": true
     },
     "GermlinePipeline.pgx_min_base_quality": {
-        "description": "(PGx) EfficientDV: minimum base quality",
-        "optional": true
+        "description": "(PGx) EfficientDV: minimum base quality (default 5)",
+        "optional": false
     },
     "GermlinePipeline.pgx_min_fraction_single_strand_non_snps": {
         "description": "(PGx) EfficientDV: minimum fraction of single-strand support for non-SNP variants",
         "optional": true
     },
+    "GermlinePipeline.pgx_min_mapping_quality": {
+        "description": "(PGx) EfficientDV: minimum mapping quality (default 0 so variants are called in homologous regions such as CYP2D6)",
+        "optional": false
+    },
+    "GermlinePipeline.pgx_min_variant_quality_exome_hmer_indels": {
+        "description": "(PGx) EfficientDV: minimal h-mer indel quality (exome) in order to be labeled as PASS",
+        "optional": false
+    },
+    "GermlinePipeline.pgx_min_variant_quality_hmer_indels": {
+        "description": "(PGx) EfficientDV: minimal h-mer indel quality in order to be labeled as PASS",
+        "optional": false
+    },
+    "GermlinePipeline.pgx_min_variant_quality_non_hmer_indels": {
+        "description": "(PGx) EfficientDV: minimal non-h-mer indel quality in order to be labeled as PASS",
+        "optional": false
+    },
+    "GermlinePipeline.pgx_min_variant_quality_snps": {
+        "description": "(PGx) EfficientDV: minimal SNP quality in order to be labeled as PASS",
+        "optional": false
+    },
     "GermlinePipeline.pgx_model_onnx": {
         "description": "(PGx) TensorRT model for calling variants (onnx format)",
         "optional": true
     },
-    "GermlinePipeline.pgx_num_haplotypes": {
-        "description": "(PGx) EfficientDV: number of haplotypes to sample",
-        "optional": true
+    "GermlinePipeline.pgx_optimal_coverages": {
+        "description": "(PGx) EfficientDV: reads are downsampled to this coverage (dictated by the coverage of the model's training set)",
+        "optional": false
     },
     "GermlinePipeline.pgx_preemptible_tries": {
         "description": "pgx_preemptible_tries",
-        "optional": true
-    },
-    "GermlinePipeline.pgx_ref_gbz_for_haplotypes": {
-        "description": "(PGx) EfficientDV: pangenome graph (.gbz) file, required when run_haplotype_sampling is true",
-        "optional": true
-    },
-    "GermlinePipeline.pgx_ref_hapl": {
-        "description": "(PGx) EfficientDV: pangenome haplotypes (.hapl) file, required when run_haplotype_sampling is true",
-        "optional": true
-    },
-    "GermlinePipeline.pgx_run_haplotype_sampling": {
-        "description": "(PGx) EfficientDV: run haplotype sampling to create pangenome haplotypes (enabled by the PE use-case)",
         "optional": true
     },
     "GermlinePipeline.pgx_single_strand_filter": {
@@ -1176,7 +1248,7 @@
         "optional": true
     },
     "GermlinePipeline.ploidy_file": {
-        "description": "X chromosome ploidy of the cohort and the additional sample. Each sample is represented on a number on a separate row. Ploidy of the default cohort can be found in the template. The last row corresponds to the sample being called. Genome independent.",
+        "description": "cn.mops ploidy file of the cohort plus this sample (plus_male / plus_female), required with run_cnmops",
         "optional": true
     },
     "GermlinePipeline.pon_sgl_file": {
@@ -1215,8 +1287,12 @@
         "description": "DbSNP vcf index",
         "optional": true
     },
-    "GermlinePipeline.ref_files_for_tarball": {
-        "description": "List of references for CreateReferenceCache task.",
+    "GermlinePipeline.ref_gbz_for_haplotypes": {
+        "description": "Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
+        "optional": true
+    },
+    "GermlinePipeline.ref_hapl": {
+        "description": "Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
         "optional": true
     },
     "GermlinePipeline.ref_padding": {
@@ -1224,7 +1300,7 @@
         "optional": true
     },
     "GermlinePipeline.reference_genome": {
-        "description": "(shared: VariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Genome selector: hg38, b37, hg38_taps, hg38_nist_v3, hg38_nist_v3_with_decoy, hg38_no_alt, mm10, mm39. Default to hg38",
+        "description": "Genome selector, shared by all stages. Only genomes that every stage supports are allowed. Allowed: hg38, hg38_nist_v3_with_decoy",
         "optional": true
     },
     "GermlinePipeline.reference_name": {
@@ -1251,12 +1327,20 @@
         "description": "BED of alignment-artefact regions to exclude from the reported runs of homozygosity, overriding the genome default (ENCODE blacklist v2)",
         "optional": true
     },
+    "GermlinePipeline.run_cnmops": {
+        "description": "Also run cn.mops with the genome's cohort and add its calls as candidates, default false",
+        "optional": true
+    },
     "GermlinePipeline.run_cnv": {
-        "description": "Run germline CNV calling (cn.MOPS + CNVpytor). Requires bed_graph and ploidy_file",
+        "description": "Run germline CNV calling (cohort-free depth CNV caller)",
         "optional": true
     },
     "GermlinePipeline.run_giraffe": {
         "description": "Whether to run Giraffe haplotype aware alignment or not",
+        "optional": true
+    },
+    "GermlinePipeline.run_haplotype_sampling": {
+        "description": "Whether to run haplotype sampling to create pangenome haplotypes. Default: false",
         "optional": true
     },
     "GermlinePipeline.run_hla": {
@@ -1313,6 +1397,10 @@
     },
     "GermlinePipeline.sex_chromosomes": {
         "description": "Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references.",
+        "optional": true
+    },
+    "GermlinePipeline.sex_karyotype": {
+        "description": "Sex karyotype (XX, XY, XXY, XYY, X0, XXX, XXXY): one X makes chrX haploid, a Y makes chrY haploid, no Y leaves chrY not called. Default: inferred from depth; if ambiguous, chrX and chrY are not called",
         "optional": true
     },
     "GermlinePipeline.skip_figure_generation": {

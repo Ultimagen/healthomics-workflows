@@ -28,22 +28,21 @@
         "MT-RNR1"
     ],
     "PyPGx.reference_genome": "hg38",
-    "PyPGx.ref_files_for_tarball": [
-        "s3://ultimagen-workflow-resources-us-east-1/hg38/v0/Homo_sapiens_assembly38.fasta",
-        "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna",
-        "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/GRCh38_GIABv3_hs38d1.fasta"
-    ],
-    "PyPGx.model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/pe/v1.2/ultimagen-germline-wgs-pe-v1.2.onnx",
-    "PyPGx.run_haplotype_sampling": true,
-    "PyPGx.ref_hapl": "s3://ultimagen-workflow-resources-us-east-1/hg38/hprc-pangenomes/hprc-v1.1-mc-grch38.hapl",
-    "PyPGx.ref_gbz_for_haplotypes": "s3://ultimagen-workflow-resources-us-east-1/hg38/hprc-pangenomes/hprc-v1.1-mc-grch38.gbz",
-    "PyPGx.num_haplotypes": 8,
-    "PyPGx.include_reference_in_haplotypes": false,
-    "PyPGx.diploid_sampling_in_haplotypes": false,
+    "PyPGx.model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/pe/v1.2.1/ultimagen-germline-wgs-pe-no-haps-v1.2.1.onnx",
     "PyPGx.ensemble_size": 5,
-    "PyPGx.single_strand_filter": false,
     "PyPGx.min_base_quality": 0,
+    "PyPGx.min_mapping_quality": 0,
+    "PyPGx.min_variant_quality_hmer_indels": 5,
+    "PyPGx.min_variant_quality_exome_hmer_indels": 7,
+    "PyPGx.min_variant_quality_non_hmer_indels": 0,
+    "PyPGx.min_variant_quality_snps": 0,
+    "PyPGx.optimal_coverages": [
+        70
+    ],
+    "PyPGx.keep_duplicates": false,
+    "PyPGx.single_strand_filter": false,
+    "PyPGx.add_ins_size_channel": true,
     "PyPGx.ug_make_examples_extra_args": "--channels hmer_deletion_quality,hmer_insertion_quality,non_hmer_insertion_quality --max-ins-size 50",
     "PyPGx.cloud_provider_override": "aws",
-    "PyPGx.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.0.sh"
+    "PyPGx.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh"
 }

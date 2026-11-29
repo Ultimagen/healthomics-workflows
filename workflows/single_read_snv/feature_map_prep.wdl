@@ -58,6 +58,7 @@ input {
   Int num_shards
   Int? scatter_intervals_break
   File? scatter_interval_list  # Interval list for scattering snvfind (whole genome). If not provided, uses training_interval_list.
+  File? featuremap_bed_file    # BED snvfind is restricted to when not scattering. Overrides featuremap_params.bed_file.
 
   # Model-aware featuremap (for pre-trained model inference path)
   Array[SingleReadSNVModel]? model_files
@@ -248,6 +249,32 @@ input {
   # Path: Single (num_shards <= 1) — no scatter, original behavior
   # ============================================================
   if (num_shards <= 1) {
+    # The scattered path replaces bed_file per shard; without a scatter the whole-genome BED has to
+    # come from featuremap_bed_file (resolved from the reference genome by the caller), falling back
+    # to whatever featuremap_params carries.
+    FeatureMapParams single_featuremap_params = object {
+      min_mapq : featuremap_params.min_mapq,
+      padding_size : featuremap_params.padding_size,
+      score_limit : featuremap_params.score_limit,
+      max_score_to_emit : featuremap_params.max_score_to_emit,
+      min_score_to_emit : featuremap_params.min_score_to_emit,
+      exclude_nan_scores : featuremap_params.exclude_nan_scores,
+      include_dup_reads : featuremap_params.include_dup_reads,
+      keep_supplementary : featuremap_params.keep_supplementary,
+      surrounding_quality_size : featuremap_params.surrounding_quality_size,
+      reference_context_size : featuremap_params.reference_context_size,
+      cram_tags_to_copy : featuremap_params.cram_tags_to_copy,
+      attributes_prefix : featuremap_params.attributes_prefix,
+      bed_file : if defined(featuremap_bed_file) then featuremap_bed_file else featuremap_params.bed_file,
+      read_filters : featuremap_params.read_filters,
+      number_of_reads_per_var : featuremap_params.number_of_reads_per_var,
+      pileup_window_width : featuremap_params.pileup_window_width,
+      somatic_filter_mode : featuremap_params.somatic_filter_mode,
+      generate_random_sample : featuremap_params.generate_random_sample,
+      filler_prob : featuremap_params.filler_prob,
+      sample_name : featuremap_params.sample_name
+    }
+
     call SRSNVTasks.CreateFeatureMap as SingleCreateFeatureMap {
       input:
         input_cram_bam_list = input_cram_bam_list,
@@ -259,7 +286,7 @@ input {
         max_coverage_factor = max_coverage_factor,
         random_sample_size = random_sample_size,
         random_sample_trinuc_freq_ = random_sample_trinuc_freq,
-        featuremap_params = featuremap_params,
+        featuremap_params = single_featuremap_params,
         annotation_files = annotation_files,
         model_files = model_files,
         exclude_annotation_vcfs = exclude_vcfs_raw,

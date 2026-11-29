@@ -43,7 +43,7 @@ input {
   File input_cram_bam_index
   Array[File]? sorter_json_stats_file_list
   String base_file_name
-  String pipeline_version = "1.37.3"
+  String pipeline_version = "1.38.0"
 
   # Genome resources
   String reference_genome = "hg38"
@@ -52,8 +52,15 @@ input {
   SingleReadSNVParams single_read_snv_params
   Array[String] features
 
-  # annotation files
-  FeaturemapAnnotationFiles annotation_files
+  # annotation files. Resolved from the reference genome by default; supply annotation_files to
+  # override the whole struct, or the individual lists below to add per-run VCFs.
+  FeaturemapAnnotationFiles? annotation_files
+  Array[File]? exclude_from_training_vcf_list
+  Array[File]? exclude_from_training_vcf_index_list
+  Array[File]? include_in_inference_vcf_list
+  Array[File]? include_in_inference_vcf_index_list
+  File? pcawg_vcf
+  File? pcawg_vcf_index
 
   # model training parameters
   File? random_sample_trinuc_freq
@@ -82,7 +89,7 @@ input {
   # Scatter configuration for snvfind parallelization. By default the shard count is auto-scaled from
   # mean coverage (ceil(mean_coverage*3)); set override_num_shards_featuremap to force a fixed count.
   Int? override_num_shards_featuremap
-  File scatter_interval_list
+  File? scatter_interval_list
 
   Int? override_memory_gb_CreateFeatureMap
   Int? override_memory_gb_PrepareRawFeatureMap
@@ -101,7 +108,11 @@ input {
   #@wv not("test" in base_file_name or "train" in base_file_name)
   #@wv suffix(input_cram_bam) in {".bam", ".cram"}
   #@wv suffix(input_cram_bam_index) in {".bai", ".crai"}
-  #@wv reference_genome in {"hg38"}
+  #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy"}
+  #@wv defined(scatter_interval_list) -> suffix(scatter_interval_list) == ".interval_list"
+  #@wv defined(exclude_from_training_vcf_list) -> len(exclude_from_training_vcf_list) == len(exclude_from_training_vcf_index_list)
+  #@wv defined(include_in_inference_vcf_list) -> len(include_in_inference_vcf_list) == len(include_in_inference_vcf_index_list)
+  #@wv defined(pcawg_vcf) -> defined(pcawg_vcf_index)
   #@wv defined(sorter_json_stats_file_list) -> suffix(sorter_json_stats_file_list) <= {".json"}
   #@wv single_read_snv_params['num_CV_folds'] > 1
   #@wv (defined(mean_coverage) or defined(total_aligned_bases)) -> (defined(mean_coverage) and defined(total_aligned_bases) and not defined(sorter_json_stats_file_list))
@@ -198,7 +209,7 @@ parameter_meta {
     }
     reference_genome: {
         type: "String",
-        help: "Genome type selector. The workflow currently supports only hg38.",
+        help: "Genome type selector, determines the reference genome and the genome-dependent annotation and interval resources. Supported values: hg38, hg38_nist_v3_with_decoy.",
         category: "input_optional"
     }
     featuremap_params: {
@@ -218,8 +229,38 @@ parameter_meta {
     }
     annotation_files: {
         type: "FeaturemapAnnotationFiles",
-        help: "Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices",
-        category: "ref_required"
+        help: "(Optional) Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices. Defaults to the resources of reference_genome; provide this to override the whole set.",
+        category: "ref_optional"
+    }
+    exclude_from_training_vcf_list: {
+        type: "Array[File]",
+        help: "(Optional) VCFs whose variants are annotated and excluded from model training, e.g. a matched germline call set.",
+        category: "input_optional"
+    }
+    exclude_from_training_vcf_index_list: {
+        type: "Array[File]",
+        help: "(Optional) Indices of exclude_from_training_vcf_list, in the same order.",
+        category: "input_optional"
+    }
+    include_in_inference_vcf_list: {
+        type: "Array[File]",
+        help: "(Optional) VCFs whose variants are annotated and included in inference, e.g. a tumour signature.",
+        category: "input_optional"
+    }
+    include_in_inference_vcf_index_list: {
+        type: "Array[File]",
+        help: "(Optional) Indices of include_in_inference_vcf_list, in the same order.",
+        category: "input_optional"
+    }
+    pcawg_vcf: {
+        type: "File",
+        help: "(Optional) PCAWG somatic mutation VCF used to annotate the featuremap with the PCAWG field.",
+        category: "input_optional"
+    }
+    pcawg_vcf_index: {
+        type: "File",
+        help: "(Optional) Index of pcawg_vcf.",
+        category: "input_optional"
     }
     deep_srsnv_params: {
         type: "DeepSRSNVParams",
@@ -248,7 +289,7 @@ parameter_meta {
     }
     random_sample_trinuc_freq: {
         type: "File",
-        help: "(Optional) CSV or TSV file with trinucleotide frequencies for the random sample.",
+        help: "(Optional) CSV or TSV file with trinucleotide frequencies for the random sample, used to shape the sampling. Defaults to the reference trinucleotide frequencies of reference_genome.",
         category: "input_optional"
     }
     exclude_from_training_field_name: {
@@ -278,8 +319,8 @@ parameter_meta {
     }
     scatter_interval_list: {
         type: "File",
-        help: "Interval list defining the genomic regions to scatter snvfind across. Should match the regions in featuremap_params.bed_file.",
-        category: "input_required"
+        help: "(Optional) Interval list defining the genomic regions to scatter snvfind across. Defaults to the scatter interval list of reference_genome.",
+        category: "ref_optional"
     }
     override_memory_gb_CreateFeatureMap: {
         type: "Int",
@@ -455,6 +496,27 @@ parameter_meta {
   }
 
   File training_interval_list = GenomeResources.resources[reference_genome].srsnv_training_interval_list
+  File scatter_interval_list_ = select_first([scatter_interval_list, GenomeResources.resources[reference_genome].srsnv_scatter_interval_list])
+  # featuremap_params.bed_file (used only when snvfind is not scattered) wins over the genome default
+  File featuremap_bed_file = select_first([featuremap_params.bed_file, GenomeResources.resources[reference_genome].srsnv_featuremap_bed])
+  File random_sample_trinuc_freq_ = select_first([random_sample_trinuc_freq, GenomeResources.resources[reference_genome].srsnv_ref_trinuc_freq])
+
+  # Annotation files default to the reference genome's resources; annotation_files overrides the
+  # whole struct for callers that need to point at a different dbSNP/gnomAD/HCR set.
+  FeaturemapAnnotationFiles annotation_files_ = select_first([annotation_files, object {
+    dbsnp: GenomeResources.resources[reference_genome].srsnv_dbsnp_bcf,
+    dbsnp_index: GenomeResources.resources[reference_genome].srsnv_dbsnp_bcf_index,
+    gnomad: GenomeResources.resources[reference_genome].srsnv_gnomad_bcf,
+    gnomad_index: GenomeResources.resources[reference_genome].srsnv_gnomad_bcf_index,
+    ug_hcr: GenomeResources.resources[reference_genome].srsnv_ug_hcr,
+    ug_hcr_index: GenomeResources.resources[reference_genome].srsnv_ug_hcr_index,
+    exclude_from_training_vcf_list: exclude_from_training_vcf_list,
+    exclude_from_training_vcf_index_list: exclude_from_training_vcf_index_list,
+    include_in_inference_vcf_list: include_in_inference_vcf_list,
+    include_in_inference_vcf_index_list: include_in_inference_vcf_index_list,
+    pcawg_vcf: pcawg_vcf,
+    pcawg_vcf_index: pcawg_vcf_index
+  }])
 
   # Total span of the scatter interval list (Float bp), used to size the ScatterIntervalList break-band so the
   # coverage-scaled shard count is actually achievable (see num_shards_effective below). Computed from the
@@ -462,7 +524,7 @@ parameter_meta {
   # materializes a >2^31 value as an Int.
   call UGGeneralTasks.IntervalListTotalLength as ScatterListSpan {
     input:
-      interval_list = scatter_interval_list,
+      interval_list = scatter_interval_list_,
       docker = global.broad_gatk_docker,
       no_address = true,
       monitoring_script = monitoring_script
@@ -514,13 +576,14 @@ parameter_meta {
         base_file_name = base_file_name_sub,
         references = references,
         training_interval_list = training_interval_list,
-        scatter_interval_list = scatter_interval_list,
+        scatter_interval_list = scatter_interval_list_,
+        featuremap_bed_file = featuremap_bed_file,
         featuremap_params = featuremap_params,
         single_read_snv_params = single_read_snv_params,
-        annotation_files = annotation_files,
+        annotation_files = annotation_files_,
         mean_coverage = mean_coverage_used,
         total_aligned_bases = total_aligned_bases_used,
-        random_sample_trinuc_freq = random_sample_trinuc_freq,
+        random_sample_trinuc_freq = random_sample_trinuc_freq_,
         exclude_from_training_field_name = exclude_from_training_field_name,
         include_in_inference_field_name = include_in_inference_field_name,
         pcawg_field_name = pcawg_field_name,
@@ -784,7 +847,7 @@ parameter_meta {
       Int inference_break = if inference_band_bp > 10000000.0 then 10000000 else ceil(inference_band_bp)
       call UGGeneralTasks.ScatterIntervalList as InferenceScatter {
         input:
-          interval_list = scatter_interval_list,
+          interval_list = scatter_interval_list_,
           scatter_count = inference_shard_count,
           break_bands_at_multiples_of = inference_break,
           dummy_input_for_call_caching = "",
@@ -802,7 +865,7 @@ parameter_meta {
         input:
           shard_beds = inference_beds,
           training_interval_list = training_interval_list,
-          inference_interval_list = scatter_interval_list,
+          inference_interval_list = scatter_interval_list_,
           fold_idx = tensor_fold_idx,
           num_folds = num_folds_prep,
           random_seed = deep_srsnv_params.random_seed,
@@ -823,7 +886,7 @@ parameter_meta {
             inference_filters_json = InferenceFilters.out,
             interval_bed = fold_bed,
             training_interval_list = training_interval_list,
-            inference_interval_list = scatter_interval_list,
+            inference_interval_list = scatter_interval_list_,
             references = references,
             deep_srsnv_params = deep_srsnv_params,
             fold_idx = tensor_fold_idx,

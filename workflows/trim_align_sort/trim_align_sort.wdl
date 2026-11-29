@@ -36,7 +36,7 @@ import "tasks/qc_tasks.wdl" as QCTasks
 
 workflow TrimAlignSort {
     input {
-        String pipeline_version = "1.37.3" # !UnusedDeclaration
+        String pipeline_version = "1.38.0" # !UnusedDeclaration
         Array[File] input_cram_bam_list
         Array[File]? ref_fastas_cram
         String base_file_name
@@ -83,7 +83,7 @@ workflow TrimAlignSort {
         #@wv len(input_cram_bam_list) > 0
         #@wv suffix(input_cram_bam_list) <= {".bam", ".cram"}
         #@wv 'trim' in steps or 'align' in steps or 'sort' in steps -> (steps['trim'] or steps['align'] or steps['sort'])
-        #@wv reference_genome in {"hg38", "b37", "b37_ancient_dna", "hg38_taps", "hg38_nist_v3", "hg38_no_alt", "mm10", "mm10_methyl", "mm39", "hg38_rna_seq", "hg38_nist_v3_with_decoy"}
+        #@wv reference_genome in {"hg38", "b37", "b37_ancient_dna", "hg38_taps", "hg38_nist_v3", "hg38_no_alt", "mm10", "mm10_methyl", "mm39", "hg38_rna_seq", "hg38_nist_v3_with_decoy", "hg38_nist_v3_with_decoy_taps"}
 
         ## Trimmer checks
         #@wv 'trim' in steps and steps['trim'] -> defined(trimmer_parameters)
@@ -171,7 +171,7 @@ workflow TrimAlignSort {
             category: "input_required"
         }
         ref_fastas_cram: {
-            help: "List of references for CreateReferenceCache task. Optional - if not provided, cache_tarball will not be created.",
+            help: "List of references for CreateReferenceCache task. Optional - if not provided, the pre-made reference cache from globals (reference_cache_tarball) is used.",
             type: "Array[File]",
             category: "input_optional"
         }
@@ -481,7 +481,7 @@ workflow TrimAlignSort {
     Boolean align = select_first([steps.align, false])
     Boolean sort = select_first([steps.sort, false])
 
-    # Only create reference cache if ref_fastas_cram is provided
+    # Create a new reference cache if ref_fastas_cram is provided, otherwise use the pre-made one from globals
     if (defined(ref_fastas_cram)) {
         call UGAlignment.CreateReferenceCache {
             input:
@@ -491,12 +491,13 @@ workflow TrimAlignSort {
                 dummy_input_for_call_caching = dummy_input_for_call_caching
         }
     }
+    File reference_cache = select_first([CreateReferenceCache.cache_tarball, global.reference_cache_tarball]) # !FileCoercion
 
     if (trim) {
         call TrimmingTasks.Trimmer {
             input:
                 input_cram_bam_list = input_cram_bam_list,
-                cache_tarball       = CreateReferenceCache.cache_tarball,
+                cache_tarball       = reference_cache,
                 parameters  = select_first([trimmer_parameters]),
                 base_file_name      = base_file_name,
                 docker              = global.trimmer_docker,
@@ -540,7 +541,7 @@ workflow TrimAlignSort {
                         input_bam           = input_cram,
                         output_bam_basename = basename(input_cram, ".cram") + ".collated",
                         preemptible_tries   = preemptible_tries,
-                        cache_tarball       = CreateReferenceCache.cache_tarball,
+                        cache_tarball       = reference_cache,
                         docker              = global.ugbio_core_docker,
                         monitoring_script   = global.monitoring_script, # !FileCoercion
                         no_address          = no_address,
@@ -556,7 +557,7 @@ workflow TrimAlignSort {
                     input_files             = bams_to_align,
                     base_file_name          = base_file_name,
                     ua_index_input          = genome_ua_index,
-                    cache_tarball           = CreateReferenceCache.cache_tarball,
+                    cache_tarball           = reference_cache,
                     ua_parameters           = select_first([ua_parameters]),
                     references              = references,
                     is_paired_end           = is_paired_end_resolved,
@@ -579,7 +580,7 @@ workflow TrimAlignSort {
                     ua_meth_index_g2a_input     = ua_meth_g2a_file,
                     ua_meth_parameters          = select_first([ua_meth_parameters]),
                     references                  = references,
-                    cache_tarball               = CreateReferenceCache.cache_tarball,
+                    cache_tarball               = reference_cache,
                     preemptible_tries           = preemptible_tries,
                     no_address                  = no_address,
                     monitoring_script_input = monitoring_script_input,
@@ -592,7 +593,7 @@ workflow TrimAlignSort {
             call UGAlignment.UGGiraffeAlignment {
                 input:
                     input_bams          = bams_to_align,
-                    cache_tarball       = CreateReferenceCache.cache_tarball,
+                    cache_tarball       = reference_cache,
                     output_bam_basename = base_file_name,
                     giraffe_indices     = gp,
                     ref_dict            = references.ref_dict,
@@ -639,7 +640,7 @@ workflow TrimAlignSort {
         call SortTasks.Demux {
             input:
                 input_cram_bam_list= input_for_sort_list,
-                cache_tarball      = CreateReferenceCache.cache_tarball,
+                cache_tarball      = reference_cache,
                 base_file_name     = base_file_name,
                 reference_fasta    = references.ref_fasta,
                 coverage_intervals = coverage_intervals_file,

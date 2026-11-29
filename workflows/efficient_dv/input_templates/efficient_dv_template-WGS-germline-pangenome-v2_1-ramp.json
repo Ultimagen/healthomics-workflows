@@ -44,5 +44,5 @@
     "EfficientDV.include_reference_in_haplotypes": true,
     "EfficientDV.diploid_sampling_in_haplotypes": true,
     "EfficientDV.cloud_provider_override": "aws",
-    "EfficientDV.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.0.sh"
+    "EfficientDV.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh"
 }

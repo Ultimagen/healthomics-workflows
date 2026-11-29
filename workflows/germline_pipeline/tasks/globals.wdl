@@ -9,7 +9,6 @@ struct GlobalVariables {
   String bcftools_docker
   String monitoring_script
   String ua_docker
-  String giraffe_docker
   String rematching_docker
   String gridss_docker
   String gripss_docker
@@ -18,8 +17,10 @@ struct GlobalVariables {
   String ugbio_cnv_docker
   String t1k_docker
   String ugbio_filtering_docker
+  String mosdepth_docker
   String pypgx_docker
   String str_genotyper_docker
+  String ug_vg_docker
 }
 workflow Globals {
   input {
@@ -28,21 +29,22 @@ workflow Globals {
         "ug_gatk_picard_docker": "ultimagenomics/ug_gatk_picard:0.16_fixup",
         "broad_gatk_docker": "broadinstitute/gatk:4.6.0.0",
         "ug_call_variants_docker": "ultimagenomics/ncv:5.0.0",
-        "ug_make_examples_docker": "ultimagenomics/make_examples:3.5.0",
+        "ug_make_examples_docker": "ultimagenomics/make_examples:3.6.1",
         "bcftools_docker": "staphb/bcftools:1.19",
-        "monitoring_script": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.0.sh",
-        "ua_docker": "ultimagenomics/alignment:4.1.4",
-        "giraffe_docker": "ultimagenomics/giraffe:1.74.0-r1",
-        "rematching_docker": "ultimagenomics/rematcher:1.2.0_d0f0b0a",
-        "gridss_docker": "ultimagenomics/gridss:1.0.2",
-        "gripss_docker": "ultimagenomics/gripss:ug_2.4.1_165b492",
+        "monitoring_script": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh",
+        "ua_docker": "ultimagenomics/alignment:4.1.8",
+        "rematching_docker": "ultimagenomics/rematcher:1.2.1",
+        "gridss_docker": "ultimagenomics/gridss:1.0.3",
+        "gripss_docker": "ultimagenomics/gripss:2.4.2",
         "segdup_docker": "ultimagenomics/parascopy:1.4.0_afc280c",
-        "ugbio_core_docker": "ultimagenomics/ugbio_core:1.33.0",
-        "ugbio_cnv_docker": "ultimagenomics/ugbio_cnv:1.33.0",
+        "ugbio_core_docker": "ultimagenomics/ugbio_core:1.36.0",
+        "ugbio_cnv_docker": "ultimagenomics/ugbio_cnv:1.36.1",
         "t1k_docker": "ultimagenomics/ugbio_t1k:1.30.0",
-        "ugbio_filtering_docker": "ultimagenomics/ugbio_filtering:1.33.1",
-        "pypgx_docker": "ultimagenomics/ugbio_pypgx:0.27.0-r2",
-        "str_genotyper_docker": "ultimagenomics/str_genotyper:1.2.0"
+        "ugbio_filtering_docker": "ultimagenomics/ugbio_filtering:1.36.0",
+        "mosdepth_docker": "brentp/mosdepth:v0.3.3",
+        "pypgx_docker": "ultimagenomics/ugbio_pypgx:1.36.0",
+        "str_genotyper_docker": "ultimagenomics/str_genotyper:1.2.1",
+        "ug_vg_docker": "ultimagenomics/vg:master_8aa31bb-bfx"
 }
 }
 

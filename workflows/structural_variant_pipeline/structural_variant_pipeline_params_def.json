@@ -95,6 +95,14 @@
         "description": "gripss paramter: Known locations that are hot spot for SVs (see https://github.com/hartwigmedical/hmftools/tree/master/linx), filtered less stringently",
         "optional": true
     },
+    "SVPipeline.max_chimeric_rate": {
+        "description": "Abort the pipeline if the chimeric read rate (Picard PCT_CHIMERAS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
+        "optional": true
+    },
+    "SVPipeline.max_discordant_rate": {
+        "description": "Paired-end only: abort the pipeline if the discordant read rate (Picard PCT_PF_READS_IMPROPER_PAIRS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
+        "optional": true
+    },
     "SVPipeline.max_num_haps": {
         "description": "Assembly parameter: Maximum number of haplotypes showing an evidence of SV to report",
         "optional": true

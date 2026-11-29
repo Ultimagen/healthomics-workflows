@@ -8,8 +8,8 @@ struct GlobalVariables {
 workflow Globals {
   input {
   GlobalVariables glob ={
-        "monitoring_script": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.0.sh",
-        "ugbio_core_docker": "ultimagenomics/ugbio_core:1.33.0",
+        "monitoring_script": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh",
+        "ugbio_core_docker": "ultimagenomics/ugbio_core:1.36.0",
         "t1k_docker": "ultimagenomics/ugbio_t1k:1.30.0"
 }
 }

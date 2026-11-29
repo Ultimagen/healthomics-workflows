@@ -11,10 +11,6 @@
         "description": "Minimap2 preset for alignment (default: asm5)",
         "optional": true
     },
-    "SegDupAnalysis.DV.HaplotypeSampling.minimap_extra_args": {
-        "description": "Additional extra arguments to pass to minimap2 (default: empty)",
-        "optional": true
-    },
     "SegDupAnalysis.DV.HaplotypeSampling.step_size": {
         "description": "Sliding window step size for seqkit (default: 50000)",
         "optional": true
@@ -101,6 +97,18 @@
     },
     "SegDupAnalysis.DV.h_indel_vaf_to_pass": {
         "description": "Minimal variant allele frequency for h-indels to not filter out by allele frequency ratio",
+        "optional": true
+    },
+    "SegDupAnalysis.DV.haplotype_alignment_reference_fasta": {
+        "description": "Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta)",
+        "optional": true
+    },
+    "SegDupAnalysis.DV.haplotype_alignment_reference_fasta_index": {
+        "description": "Index (.fai) of haplotype_alignment_reference_fasta",
+        "optional": true
+    },
+    "SegDupAnalysis.DV.haplotype_minimap_extra_args": {
+        "description": "Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring",
         "optional": true
     },
     "SegDupAnalysis.DV.hard_qual_filter": {

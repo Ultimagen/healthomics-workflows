@@ -31,17 +31,21 @@ import "tasks/globals.wdl" as Globals
 import "tasks/general_tasks.wdl" as UGGeneralTasks
 import "tasks/single_read_snv_tasks.wdl" as SRSNVTasks
 import "tasks/structs.wdl" as Structs
+import "tasks/genome_resources.wdl" as GenomeResourcesLib
 
 workflow SomaticSNVfind {
 
     input {
-        String pipeline_version = "1.37.3" # !UnusedDeclaration
+        String pipeline_version = "1.38.0" # !UnusedDeclaration
 
         String base_file_name
-        References references
-        File interval_list
+        String reference_genome = "hg38"
+        # Whole-struct override for the reference; defaults to the resources of reference_genome.
+        References? references
+        # Genome-dependent resources. All default to the resources of reference_genome.
+        File? interval_list
         Int num_shards
-        File tandem_repeats_bed
+        File? tandem_repeats_bed
         File xgb_model
         Float xgb_proba_threshold = 0.6
         Int? scatter_intervals_break = 10000000
@@ -70,7 +74,13 @@ workflow SomaticSNVfind {
         # winval validations
         #@wv not(" " in base_file_name or "#" in base_file_name or ',' in base_file_name)
         #@wv suffix(xgb_model) == ".json"
-        #@wv suffix(tandem_repeats_bed) == ".bed"
+        #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy"}
+        #@wv defined(references) -> len(references) == 3
+        #@wv defined(references) -> suffix(references['ref_fasta']) in {'.fasta', '.fa'}
+        #@wv defined(references) -> suffix(references['ref_dict']) == '.dict'
+        #@wv defined(references) -> suffix(references['ref_fasta_index']) == '.fai'
+        #@wv defined(references) -> prefix(references['ref_fasta_index']) == references['ref_fasta']
+        #@wv defined(tandem_repeats_bed) -> suffix(tandem_repeats_bed) == ".bed"
         
         # Either classifier-only mode OR full pipeline mode inputs must be provided
         #@wv defined(input_somatic_snvfind_vcf) or (defined(tumor_crams) and defined(normal_crams))
@@ -129,15 +139,20 @@ workflow SomaticSNVfind {
             type: "String",
             category: "input_required"
         }
+        reference_genome: {
+            help: "Genome type selector, determines the reference genome and the genome-dependent annotation and interval resources. Supported values: hg38, hg38_nist_v3_with_decoy.",
+            type: "String",
+            category: "input_optional"
+        }
         references: {
-            help: "Input reference genome file, index file and dict.",
-            type: "Struct",
-            category: "input_required"
+            help: "(Optional) Reference files: fasta, fai and dict. Defaults to the reference of reference_genome.",
+            type: "References",
+            category: "ref_optional"
         }
         interval_list: {
-            help: "Input interval list file for scattering.",
+            help: "(Optional) Interval list file the genome is scattered over. Defaults to the scatter interval list of reference_genome.",
             type: "File",
-            category: "input_required"
+            category: "ref_optional"
         }
         num_shards: {
             help: "Number of shards for splitting the interval list.",
@@ -145,9 +160,9 @@ workflow SomaticSNVfind {
             category: "input_required"
         }
         tandem_repeats_bed: {
-            help: "Reference tandem repeats file.",
+            help: "(Optional) Reference tandem repeats file. Defaults to the tandem repeats BED of reference_genome.",
             type: "File",
-            category: "input_required"
+            category: "ref_optional"
         }
         xgb_model: {
             help: "XGBoost model file for somatic featuremap classification.",
@@ -203,8 +218,8 @@ workflow SomaticSNVfind {
         }
         annotation_files: {
             type: "FeaturemapAnnotationFiles",
-            help: "Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices. Required for full pipeline mode.",
-            category: "input_optional"
+            help: "(Optional) Annotation files for featuremap generation: dbSNP, gnomAD, and UG High Confidence Regions with their indices. Defaults to the resources of reference_genome; provide this to override the whole set.",
+            category: "ref_optional"
         }
         override_memory_gb_CreateFeatureMap: {
             type: "Int",
@@ -262,6 +277,28 @@ workflow SomaticSNVfind {
     call Globals.Globals as Globals
     GlobalVariables global = Globals.global_dockers
 
+    call GenomeResourcesLib.GenomeResourcesWorkflow as GenomeResources
+
+    References references_ = select_first([references, object {
+      ref_fasta: GenomeResources.resources[reference_genome].ref_fasta,
+      ref_fasta_index: GenomeResources.resources[reference_genome].ref_fasta_index,
+      ref_dict: GenomeResources.resources[reference_genome].ref_dict
+    }])
+
+    File interval_list_ = select_first([interval_list, GenomeResources.resources[reference_genome].srsnv_scatter_interval_list])
+    File tandem_repeats_bed_ = select_first([tandem_repeats_bed, GenomeResources.resources[reference_genome].tandem_repeats_bed])
+
+    # Annotation files default to the reference genome's resources; annotation_files overrides the
+    # whole struct for callers that need to point at a different dbSNP/gnomAD/HCR set.
+    FeaturemapAnnotationFiles annotation_files_ = select_first([annotation_files, object {
+      dbsnp: GenomeResources.resources[reference_genome].srsnv_dbsnp_bcf,
+      dbsnp_index: GenomeResources.resources[reference_genome].srsnv_dbsnp_bcf_index,
+      gnomad: GenomeResources.resources[reference_genome].srsnv_gnomad_bcf,
+      gnomad_index: GenomeResources.resources[reference_genome].srsnv_gnomad_bcf_index,
+      ug_hcr: GenomeResources.resources[reference_genome].srsnv_ug_hcr,
+      ug_hcr_index: GenomeResources.resources[reference_genome].srsnv_ug_hcr_index
+    }])
+
     # Determine if running in classifier-only mode
     Boolean classifier_only_mode = defined(input_somatic_snvfind_vcf)
 
@@ -271,7 +308,7 @@ workflow SomaticSNVfind {
             input:
                 tumor_crams = select_first([tumor_crams]),
                 normal_crams = select_first([normal_crams]),
-                references = references,
+                references = references_,
                 docker = global.broad_gatk_docker,
                 preemptible_tries = preemptible_tries,
                 monitoring_script = monitoring_script,
@@ -282,7 +319,7 @@ workflow SomaticSNVfind {
     # Scatter genome into regions
     call UGGeneralTasks.ScatterIntervalList as ScatterIntervalList {
         input:
-            interval_list = interval_list,
+            interval_list = interval_list_,
             scatter_count = num_shards,
             break_bands_at_multiples_of = select_first([scatter_intervals_break, 10000000]),
             dummy_input_for_call_caching = "",
@@ -322,12 +359,12 @@ workflow SomaticSNVfind {
                     # do we need the mean_coverage in this case? this is needed for model training, which is not done here.
                     input_cram_bam_list = flatten([select_first([tumor_crams]), select_first([normal_crams])]),
                     input_cram_bam_index_list = flatten([select_first([tumor_cram_index_list]), select_first([normal_cram_index_list])]),
-                    references = references,
+                    references = references_,
                     base_file_name = base_file_name + ".shard_" + basename(bed_file, ".bed"),
                     total_aligned_bases = "0",  # Not used when generate_random_sample=false
                     random_sample_size = 0,     # Not used when generate_random_sample=false
                     featuremap_params = modified_featuremap_params,
-                    annotation_files = select_first([annotation_files]),
+                    annotation_files = annotation_files_,
                     model_files = [select_first([tumor_single_read_snv_model]), select_first([normal_single_read_snv_model])],
                     docker = global.featuremap_docker,
                     preemptible_tries = preemptible_tries,
@@ -350,8 +387,8 @@ workflow SomaticSNVfind {
             input:
                 somatic_snvfind_vcf = shard_vcf,
                 somatic_snvfind_vcf_index = shard_vcf_index,
-                ref_fasta_index = references.ref_fasta_index,
-                tandem_repeats_bed = tandem_repeats_bed,
+                ref_fasta_index = references_.ref_fasta_index,
+                tandem_repeats_bed = tandem_repeats_bed_,
                 xgb_model = xgb_model,
                 xgb_proba_threshold = xgb_proba_threshold,
                 regions_bed_file =classifier_bed_file,

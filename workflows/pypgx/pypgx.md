@@ -24,11 +24,6 @@ Runs pharmacogenomics analysis on several genes.
         <i>Array[String] </i> &mdash;
          List of gene symbols to analyze <br />
 </p>
-<p name="PyPGx.ref_files_for_tarball">
-        <b>PyPGx.ref_files_for_tarball</b><br />
-        <i>Array[File] </i> &mdash;
-         List of references for CreateReferenceCache task. <br />
-</p>
 
 ### Required parameters
 <p name="PyPGx.reference_genome">
@@ -64,6 +59,11 @@ Runs pharmacogenomics analysis on several genes.
         <b>PyPGx.EfficientDV.show_bg_fields</b><br />
         <i>Boolean </i> &mdash;
          Show background fields in the output vcf. Default: false. Mostly relevant for somatic calling. <br />
+</p>
+<p name="PyPGx.EfficientDV.run_haplotype_sampling">
+        <b>PyPGx.EfficientDV.run_haplotype_sampling</b><br />
+        <i>Boolean </i> &mdash;
+         Whether to run haplotype sampling to create pangenome haplotypes. Default: false <br />
 </p>
 <p name="PyPGx.EfficientDV.scatter_intervals_break">
         <b>PyPGx.EfficientDV.scatter_intervals_break</b><br />
@@ -174,6 +174,26 @@ Runs pharmacogenomics analysis on several genes.
         <b>PyPGx.EfficientDV.pangenome_haplotypes_index</b><br />
         <i>File? </i> &mdash;
          Optional pangenome haplotypes cram index file <br />
+</p>
+<p name="PyPGx.EfficientDV.haplotype_minimap_extra_args">
+        <b>PyPGx.EfficientDV.haplotype_minimap_extra_args</b><br />
+        <i>String? </i> &mdash;
+         Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring <br />
+</p>
+<p name="PyPGx.EfficientDV.num_haplotypes">
+        <b>PyPGx.EfficientDV.num_haplotypes</b><br />
+        <i>Int? </i> &mdash;
+         Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image. <br />
+</p>
+<p name="PyPGx.EfficientDV.include_reference_in_haplotypes">
+        <b>PyPGx.EfficientDV.include_reference_in_haplotypes</b><br />
+        <i>Boolean? </i> &mdash;
+         Include the reference sequence in the sampled haplotypes <br />
+</p>
+<p name="PyPGx.EfficientDV.diploid_sampling_in_haplotypes">
+        <b>PyPGx.EfficientDV.diploid_sampling_in_haplotypes</b><br />
+        <i>Boolean? </i> &mdash;
+         Use diploid sampling strategy for haplotype selection <br />
 </p>
 <p name="PyPGx.EfficientDV.optimization_level">
         <b>PyPGx.EfficientDV.optimization_level</b><br />
@@ -295,13 +315,28 @@ Runs pharmacogenomics analysis on several genes.
         <i>String </i> &mdash;
          Minimap2 preset for alignment (default: asm5) <br />
 </p>
-<p name="PyPGx.EfficientDV.HaplotypeSampling.minimap_extra_args">
-        <b>PyPGx.EfficientDV.HaplotypeSampling.minimap_extra_args</b><br />
-        <i>String? </i> &mdash;
-         Additional extra arguments to pass to minimap2 (default: empty) <br />
-</p>
 
 ### Optional reference files
+<p name="PyPGx.EfficientDV.haplotype_alignment_reference_fasta">
+        <b>PyPGx.EfficientDV.haplotype_alignment_reference_fasta</b><br />
+        <i>File? </i> &mdash;
+         Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta) <br />
+</p>
+<p name="PyPGx.EfficientDV.haplotype_alignment_reference_fasta_index">
+        <b>PyPGx.EfficientDV.haplotype_alignment_reference_fasta_index</b><br />
+        <i>File? </i> &mdash;
+         Index (.fai) of haplotype_alignment_reference_fasta <br />
+</p>
+<p name="PyPGx.EfficientDV.ref_gbz_for_haplotypes">
+        <b>PyPGx.EfficientDV.ref_gbz_for_haplotypes</b><br />
+        <i>File? </i> &mdash;
+         Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
+</p>
+<p name="PyPGx.EfficientDV.ref_hapl">
+        <b>PyPGx.EfficientDV.ref_hapl</b><br />
+        <i>File? </i> &mdash;
+         Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
+</p>
 <p name="PyPGx.EfficientDV.model_serialized">
         <b>PyPGx.EfficientDV.model_serialized</b><br />
         <i>File? </i> &mdash;
