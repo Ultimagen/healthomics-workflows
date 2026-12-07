@@ -80,7 +80,7 @@ Finally, we apply an ML model to filter candidates according to the length, copy
 	```
 * for the read depth use mosdepth docker:
 	```
-	docker pull brentp/mosdepth:v0.3.3
+	docker pull quay.io/biocontainers/mosdepth:0.3.14--h87be163_2
 	```
 for latest docker version please see : (https://github.com/Ultimagen/healthomics-workflows/blob/main/workflows/germline_CNV_pipeline/tasks/globals.wdl)
 

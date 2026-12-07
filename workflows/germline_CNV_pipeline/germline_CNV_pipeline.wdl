@@ -54,7 +54,7 @@ import "single_sample_cnmops_CNV_calling.wdl" as SingleSampleCnmopsCNVCalling
 workflow GermlineCNVPipeline {
 
     input {
-        String pipeline_version = "1.38.0" # !UnusedDeclaration
+        String pipeline_version = "1.38.1" # !UnusedDeclaration
 
         String base_file_name
         File input_bam_file

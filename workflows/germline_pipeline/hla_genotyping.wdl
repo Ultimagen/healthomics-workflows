@@ -25,7 +25,7 @@ import "tasks/genome_resources.wdl" as GenomeResourcesLib
 
 workflow HLAGenotyping {
 input{
-    String pipeline_version = "1.38.0" # !UnusedDeclaration
+    String pipeline_version = "1.38.1" # !UnusedDeclaration
     String base_file_name
 
     File input_cram_bam
@@ -46,7 +46,7 @@ input{
     #@wv suffix(input_cram_bam) in {".bam", ".cram"}
     #@wv suffix(input_cram_bam_index) in {".bai", ".crai"}
     #@wv prefix(input_cram_bam_index) == input_cram_bam
-    #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy"}
+    #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy", "hg38_no_alt"}
     #@wv defined(t1k_index_tar)
     }
     meta {

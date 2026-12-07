@@ -31,7 +31,7 @@ import "tasks/genome_resources.wdl" as GenomeResourcesLib
 
 workflow STRGenotyper {
     input {
-        String pipeline_version = "1.38.0" # !UnusedDeclaration
+        String pipeline_version = "1.38.1" # !UnusedDeclaration
         # Required inputs
         String base_file_name
         File cram_file
@@ -97,7 +97,7 @@ Boolean report_micro_alleles = false
         }
     }
 
-    #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy"}
+    #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy", "hg38_no_alt"}
     
     parameter_meta {
         base_file_name: {

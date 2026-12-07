@@ -18,7 +18,7 @@ workflow Globals {
         "ugbio_core_docker": "ultimagenomics/ugbio_core:1.36.0",
         "ugbio_mrd_docker": "ultimagenomics/ugbio_mrd:1.36.0",
         "ugbio_featuremap_docker": "ultimagenomics/ugbio_featuremap:1.28.0",
-        "mosdepth_docker": "brentp/mosdepth:v0.3.3"
+        "mosdepth_docker": "quay.io/biocontainers/mosdepth:0.3.14--h87be163_2"
 }
 }
 

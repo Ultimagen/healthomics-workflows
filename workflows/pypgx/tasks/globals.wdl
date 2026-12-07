@@ -19,7 +19,7 @@ workflow Globals {
         "ubuntu_docker": "ubuntu:focal",
         "broad_gatk_docker": "broadinstitute/gatk:4.6.0.0",
         "ug_call_variants_docker": "ultimagenomics/ncv:5.0.0",
-        "ug_make_examples_docker": "ultimagenomics/make_examples:3.6.1",
+        "ug_make_examples_docker": "ultimagenomics/make_examples:3.6.2",
         "bcftools_docker": "staphb/bcftools:1.19",
         "monitoring_script": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh",
         "ugbio_core_docker": "ultimagenomics/ugbio_core:1.36.0",

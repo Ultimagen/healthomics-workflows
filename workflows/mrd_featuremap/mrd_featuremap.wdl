@@ -35,7 +35,7 @@ import "tasks/genome_resources.wdl" as GenomeResourcesLib
 
 workflow MRDFeatureMap {
     input {
-        String pipeline_version = "1.38.0" # !UnusedDeclaration
+        String pipeline_version = "1.38.1" # !UnusedDeclaration
         String base_file_name
         # Outputs from single_read_snv.wdl (cfDNA sample)
         File cfdna_featuremap

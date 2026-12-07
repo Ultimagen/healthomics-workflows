@@ -20,7 +20,7 @@ workflow Globals {
         "ugbio_core_docker": "ultimagenomics/ugbio_core:1.36.0",
         "ugbio_cnv_docker": "ultimagenomics/ugbio_cnv:1.36.1",
         "ugbio_filtering_docker": "ultimagenomics/ugbio_filtering:1.36.0",
-        "mosdepth_docker": "brentp/mosdepth:v0.3.3"
+        "mosdepth_docker": "quay.io/biocontainers/mosdepth:0.3.14--h87be163_2"
 }
 }
 

@@ -19,11 +19,11 @@ workflow Globals {
         "ubuntu_docker": "ubuntu:focal",
         "ug_gatk_picard_docker": "ultimagenomics/ug_gatk_picard:0.16_fixup",
         "broad_gatk_docker": "broadinstitute/gatk:4.6.0.0",
-        "ug_make_examples_docker": "ultimagenomics/make_examples:3.6.1",
+        "ug_make_examples_docker": "ultimagenomics/make_examples:3.6.2",
         "monitoring_script": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh",
         "ua_docker": "ultimagenomics/alignment:4.1.8",
         "rematching_docker": "ultimagenomics/rematcher:1.2.1",
-        "gridss_docker": "ultimagenomics/gridss:1.0.3",
+        "gridss_docker": "ultimagenomics/gridss:1.1.2",
         "gripss_docker": "ultimagenomics/gripss:2.4.2",
         "ugbio_core_docker": "ultimagenomics/ugbio_core:1.36.0",
         "ug_vg_docker": "ultimagenomics/vg:master_8aa31bb-bfx"

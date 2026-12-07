@@ -42,7 +42,7 @@ import "tasks/genome_resources.wdl" as GenomeResourcesLib
 workflow SVPipeline {
     input {
         # Workflow args
-        String pipeline_version = "1.38.0" # !UnusedDeclaration
+        String pipeline_version = "1.38.1" # !UnusedDeclaration
 
         String base_file_name
         Array[File] input_germline_crams = []
@@ -98,13 +98,11 @@ workflow SVPipeline {
         File? monitoring_script_input
         Boolean create_md5_checksum_outputs = false
 
-        # Input read-quality gate (abort on high chimeric / discordant read rate)
+        # Input read-quality gate (abort on high chimeric read rate)
         Float? max_chimeric_rate
-        Float? max_discordant_rate
 
         # Winval validations
         #@wv defined(max_chimeric_rate) -> max_chimeric_rate >= 0 and max_chimeric_rate <= 1
-        #@wv defined(max_discordant_rate) -> max_discordant_rate >= 0 and max_discordant_rate <= 1
         #@wv reference_genome in {"hg38", "b37", "hg38_no_alt", "hg38_nist_v3_with_decoy", "mm39"}
         #@wv min_base >= 0
         #@wv min_mapq >= 0
@@ -409,12 +407,7 @@ workflow SVPipeline {
             category: "input_optional"
         }
         max_chimeric_rate: {
-            help: "Abort the pipeline if the chimeric read rate (Picard PCT_CHIMERAS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
-            type: "Float",
-            category: "input_advanced"
-        }
-        max_discordant_rate: {
-            help: "Paired-end only: abort the pipeline if the discordant read rate (Picard PCT_PF_READS_IMPROPER_PAIRS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
+            help: "Abort if the chimeric read rate (Picard PCT_CHIMERAS on the whole CRAM; for paired-end data it includes improper pairs) of any input CRAM is above this value. Default 0.10 for paired-end, 0.05 for single-end",
             type: "Float",
             category: "input_advanced"
         }
@@ -486,8 +479,7 @@ workflow SVPipeline {
         }
     }
     Int preemptibles = select_first([preemptible_tries_override, 1])
-    Float max_chimeric_rate_ = select_first([max_chimeric_rate, 0.05])
-    Float max_discordant_rate_ = select_first([max_discordant_rate, 0.05])
+    Float max_chimeric_rate_ = select_first([max_chimeric_rate, if is_paired_end then 0.10 else 0.05])
 
     call Globals.Globals as Glob
     GlobalVariables global = Glob.global_dockers
@@ -759,12 +751,11 @@ workflow SVPipeline {
                         preemptible_tries = preemptibles,
                         no_address = no_address
                 }
-                # Abort if the input data have a very high chimeric or discordant read rate
-                call CheckChimeraAndDiscordantRates as germline_CheckReadQuality {
+                # Abort if the input data have a very high chimeric read rate
+                call CheckChimericRate as germline_CheckReadQuality {
                     input:
                         alignment_summary_metrics = germline_CollectGridssMetrics.out_metrics[0],
                         max_chimeric_rate = max_chimeric_rate_,
-                        max_discordant_rate = max_discordant_rate_,
                         docker = global.gridss_docker,
                         preemptible_tries = preemptibles,
                         no_address = no_address
@@ -783,12 +774,11 @@ workflow SVPipeline {
                         preemptible_tries = preemptibles,
                         no_address = no_address
                 }
-                # Abort if the input data have a very high chimeric or discordant read rate
-                call CheckChimeraAndDiscordantRates as tumor_CheckReadQuality {
+                # Abort if the input data have a very high chimeric read rate
+                call CheckChimericRate as tumor_CheckReadQuality {
                     input:
                         alignment_summary_metrics = tumor_CollectGridssMetrics.out_metrics[0],
                         max_chimeric_rate = max_chimeric_rate_,
-                        max_discordant_rate = max_discordant_rate_,
                         docker = global.gridss_docker,
                         preemptible_tries = preemptibles,
                         no_address = no_address
@@ -968,11 +958,10 @@ workflow SVPipeline {
     }
 }
 
-task CheckChimeraAndDiscordantRates {
+task CheckChimericRate {
     input {
         File alignment_summary_metrics
         Float max_chimeric_rate
-        Float max_discordant_rate
         String docker
         Int preemptible_tries
         Boolean no_address
@@ -981,15 +970,15 @@ task CheckChimeraAndDiscordantRates {
 
     command <<<
         set -eo pipefail
-        # PCT_CHIMERAS (and PCT_PF_READS_IMPROPER_PAIRS for paired-end) of the PAIR row, or the UNPAIRED row for single-end
-        awk -F '\t' -v max_chim=~{max_chimeric_rate} -v max_disc=~{max_discordant_rate} '
+        # PCT_CHIMERAS of the PAIR row, or the UNPAIRED row for single-end
+        awk -F '\t' -v max_chim=~{max_chimeric_rate} '
             $1 == "CATEGORY" { for (i = 1; i <= NF; i++) col[$i] = i }
             $1 == "UNPAIRED" && !paired { chim = $col["PCT_CHIMERAS"] }
-            $1 == "PAIR"     { chim = $col["PCT_CHIMERAS"]; disc = $col["PCT_PF_READS_IMPROPER_PAIRS"]; paired = 1 }
+            $1 == "PAIR"     { chim = $col["PCT_CHIMERAS"]; paired = 1 }
             END {
-                print "~{sample_label}: PCT_CHIMERAS=" chim " PCT_PF_READS_IMPROPER_PAIRS=" (paired ? disc : "NA") > "/dev/stderr"
-                if (chim > max_chim || (paired && disc > max_disc)) {
-                    print "Error: the chimeric or discordant read rate of ~{sample_label} is above max_chimeric_rate " max_chim " or max_discordant_rate " max_disc "; aborting SVPipeline" > "/dev/stderr"
+                print "~{sample_label}: PCT_CHIMERAS=" chim > "/dev/stderr"
+                if (chim > max_chim) {
+                    print "Error: the chimeric read rate of ~{sample_label} (" chim ") is above max_chimeric_rate " max_chim "; aborting SVPipeline" > "/dev/stderr"
                     exit 1
                 }
             }' ~{alignment_summary_metrics}

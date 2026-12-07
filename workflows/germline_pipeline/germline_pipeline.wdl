@@ -40,7 +40,7 @@ import "segdup.wdl" as SegDupSubWF
 
 workflow GermlinePipeline {
   input {
-    String pipeline_version = "1.38.0" # !UnusedDeclaration
+    String pipeline_version = "1.38.1" # !UnusedDeclaration
 
     # ---- GermlinePipeline inputs ----
     Array[File] input_cram_bam_list
@@ -192,7 +192,6 @@ workflow GermlinePipeline {
     Array[File] input_tumor_crams_indexes = []
     File? known_hotspot_file
     Float? max_chimeric_rate
-    Float? max_discordant_rate
     Int? max_num_haps
     Int? max_reads_per_working_area
     Int? min_base
@@ -304,7 +303,7 @@ workflow GermlinePipeline {
     #@wv run_segdup -> defined(cn_model)
     #@wv run_segdup -> defined(n_threads)
     #@wv run_segdup -> defined(segdup_model_onnx)
-    #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy"}
+    #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy", "hg38_no_alt"}
     #@wv run_variant_calling -> (defined(dv_model_onnx) or defined(dv_model_serialized))
     #@wv run_cnv and run_cnmops -> defined(ploidy_file)
     #@wv not(" " in base_file_name or "#" in base_file_name or "," in base_file_name)
@@ -383,7 +382,7 @@ workflow GermlinePipeline {
       category: "input_required"
     }
     reference_genome: {
-      help: "Genome selector, shared by all stages. Only genomes that every stage supports are allowed. Allowed: hg38, hg38_nist_v3_with_decoy",
+      help: "Genome selector, shared by all stages. Only genomes that every stage supports are allowed. Allowed: hg38, hg38_nist_v3_with_decoy, hg38_no_alt",
       type: "String",
       category: "input_optional"
     }
@@ -1033,12 +1032,7 @@ workflow GermlinePipeline {
       category: "optional"
     }
     max_chimeric_rate: {
-      help: "Abort the pipeline if the chimeric read rate (Picard PCT_CHIMERAS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
-      type: "Float",
-      category: "input_advanced"
-    }
-    max_discordant_rate: {
-      help: "Paired-end only: abort the pipeline if the discordant read rate (Picard PCT_PF_READS_IMPROPER_PAIRS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
+      help: "Abort if the chimeric read rate (Picard PCT_CHIMERAS on the whole CRAM; for paired-end data it includes improper pairs) of any input CRAM is above this value. Default 0.10 for paired-end, 0.05 for single-end",
       type: "Float",
       category: "input_advanced"
     }
@@ -1992,8 +1986,7 @@ workflow GermlinePipeline {
         scatter_intervals_break = select_first([sv_scatter_intervals_break]),
         dummy_input_for_call_caching = sv_dummy_input_for_call_caching,
         create_md5_checksum_outputs = sv_create_md5_checksum_outputs,
-        max_chimeric_rate = max_chimeric_rate,
-        max_discordant_rate = max_discordant_rate
+        max_chimeric_rate = max_chimeric_rate
     }
   }
 

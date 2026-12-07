@@ -11,15 +11,15 @@ struct GenomeResources {
   File exome_intervals
   File giab_low_mappability_bed
   File giab_segmental_duplications_bed
-  File mrd_blacklist
-  File mrd_exclude_dbsnp_snps
-  File mrd_exclude_dbsnp_snps_index
-  File mrd_exclude_gnomad_snps
-  File mrd_exclude_gnomad_snps_index
-  File mrd_include_regions
-  File mrd_pon
-  File mrd_pon_index
-  File mrd_snv_database
+  File? mrd_blacklist
+  File? mrd_exclude_dbsnp_snps
+  File? mrd_exclude_dbsnp_snps_index
+  File? mrd_exclude_gnomad_snps
+  File? mrd_exclude_gnomad_snps_index
+  File? mrd_include_regions
+  File? mrd_pon
+  File? mrd_pon_index
+  File? mrd_snv_database
   File par_regions
   File ploidy_exclude_regions
   File ref_alt
@@ -29,18 +29,18 @@ struct GenomeResources {
   File roh_blacklist
   File segdup_homology_table
   File segdup_homology_table_index
-  File srsnv_dbsnp_bcf
-  File srsnv_dbsnp_bcf_index
-  File srsnv_featuremap_bed
-  File srsnv_gnomad_bcf
-  File srsnv_gnomad_bcf_index
-  File srsnv_ref_trinuc_freq
-  File srsnv_scatter_interval_list
-  File srsnv_training_interval_list
-  File srsnv_ug_hcr
-  File srsnv_ug_hcr_index
+  File? srsnv_dbsnp_bcf
+  File? srsnv_dbsnp_bcf_index
+  File? srsnv_featuremap_bed
+  File? srsnv_gnomad_bcf
+  File? srsnv_gnomad_bcf_index
+  File? srsnv_ref_trinuc_freq
+  File? srsnv_scatter_interval_list
+  File? srsnv_training_interval_list
+  File? srsnv_ug_hcr
+  File? srsnv_ug_hcr_index
   File sv_blacklist
-  File tandem_repeats_bed
+  File? tandem_repeats_bed
   File trim_align_sort_coverage_intervals
   File ua_index
 }
@@ -129,6 +129,27 @@ workflow GenomeResourcesWorkflow {
         "tandem_repeats_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/tandem_repeats.hg38.bed",
         "trim_align_sort_coverage_intervals": "s3://ultimagen-workflow-resources-us-east-1/interval_lists/coverage_intervals.hg38.tar.gz",
         "ua_index": "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/GRCh38_GIABv3_hs38d1-v45-79372c0.uai"
+},
+      "hg38_no_alt": {
+        "calling_interval_list_without_artefacts": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/wgs_calling_regions.hg38_no_cytoBandIdeo_acen.interval_list",
+        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.hg38_no_alt.ReadsCount.rds",
+        "coverage_collection_interval_list": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/wgs_coverage_regions.hg38_no_alt.interval_list",
+        "efficient_dv_target_intervals": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/wgs_calling_regions.hg38_no_alt.interval_list",
+        "exome_intervals": "s3://ultimagen-workflow-resources-us-east-1/hg38/annotation_intervals/exome.twist.bed",
+        "giab_low_mappability_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/giab-stratificatons/mappability/GRCh38_lowmappabilityall.bed.gz",
+        "giab_segmental_duplications_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/giab-stratificatons/SegmentalDuplications/GRCh38_segdups.bed.gz",
+        "par_regions": "s3://ultimagen-workflow-resources-us-east-1/hg38/v0/par_regions.hg38.bed",
+        "ploidy_exclude_regions": "s3://ultimagen-workflow-resources-us-east-1/hg38/v0/ploidy/chrY_low_confidence_regions.hg38.bed",
+        "ref_alt": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/empty_file",
+        "ref_dict": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/GCA_000001405.15_GRCh38_no_alt_analysis_set.dict",
+        "ref_fasta": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna",
+        "ref_fasta_index": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.fai",
+        "roh_blacklist": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38-blacklist.v2.bed",
+        "segdup_homology_table": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/segmental_duplications/hg38_no_alt.bed.gz",
+        "segdup_homology_table_index": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/segmental_duplications/hg38_no_alt.bed.gz.tbi",
+        "sv_blacklist": "s3://ultimagen-workflow-resources-us-east-1/sv/gridss/ENCFF356LFX.bed",
+        "trim_align_sort_coverage_intervals": "s3://ultimagen-workflow-resources-us-east-1/interval_lists/coverage_intervals.hg38.tar.gz",
+        "ua_index": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/hg38_no_alt_v45.uai"
 }
     }
   }

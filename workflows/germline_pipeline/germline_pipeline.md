@@ -170,7 +170,7 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.reference_genome">
         <b>GermlinePipeline.reference_genome</b><br />
         <i>String </i> &mdash;
-         Genome selector, shared by all stages. Only genomes that every stage supports are allowed. Allowed: hg38, hg38_nist_v3_with_decoy <br />
+         Genome selector, shared by all stages. Only genomes that every stage supports are allowed. Allowed: hg38, hg38_nist_v3_with_decoy, hg38_no_alt <br />
 </p>
 <p name="GermlinePipeline.monitoring_script_input">
         <b>GermlinePipeline.monitoring_script_input</b><br />

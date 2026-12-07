@@ -96,11 +96,7 @@
         "optional": true
     },
     "SVPipeline.max_chimeric_rate": {
-        "description": "Abort the pipeline if the chimeric read rate (Picard PCT_CHIMERAS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
-        "optional": true
-    },
-    "SVPipeline.max_discordant_rate": {
-        "description": "Paired-end only: abort the pipeline if the discordant read rate (Picard PCT_PF_READS_IMPROPER_PAIRS, collected by CollectGridssMetrics on the whole CRAM) of any input CRAM is above this value. Default 0.05",
+        "description": "Abort if the chimeric read rate (Picard PCT_CHIMERAS on the whole CRAM; for paired-end data it includes improper pairs) of any input CRAM is above this value. Default 0.10 for paired-end, 0.05 for single-end",
         "optional": true
     },
     "SVPipeline.max_num_haps": {
