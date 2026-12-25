@@ -28,7 +28,7 @@ workflow GenomeResourcesWorkflow {
     Map[String, GenomeResources] resources = {
       "hg38": {
         "calling_interval_list_without_artefacts": "s3://ultimagen-workflow-resources-us-east-1/sv/wgs_calling_regions.hg38_no_cytoBandIdeo_acen.interval_list",
-        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.hg38.ReadsCount.rds",
+        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.hg38.ReadsCount.parquet",
         "efficient_dv_target_intervals": "s3://ultimagen-workflow-resources-us-east-1/hg38/v0/wgs_calling_regions.hg38.interval_list",
         "exome_intervals": "s3://ultimagen-workflow-resources-us-east-1/hg38/annotation_intervals/exome.twist.bed",
         "giab_low_mappability_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/giab-stratificatons/mappability/GRCh38_lowmappabilityall.bed.gz",
@@ -47,7 +47,7 @@ workflow GenomeResourcesWorkflow {
 },
       "hg38_nist_v3_with_decoy": {
         "calling_interval_list_without_artefacts": "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/wgs_calling_regions.hg38_no_cytoBandIdeo_acen.interval_list",
-        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.GIABv3_hs38d1.ReadsCount.rds",
+        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.GIABv3_hs38d1.ReadsCount.parquet",
         "efficient_dv_target_intervals": "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/wgs_calling_regions.hg38.interval_list",
         "exome_intervals": "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/annotation_intervals/exome.twist.bed",
         "giab_low_mappability_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/giab-stratificatons/mappability/GRCh38_lowmappabilityall.bed.gz",
@@ -66,7 +66,7 @@ workflow GenomeResourcesWorkflow {
 },
       "hg38_no_alt": {
         "calling_interval_list_without_artefacts": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/wgs_calling_regions.hg38_no_cytoBandIdeo_acen.interval_list",
-        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.hg38_no_alt.ReadsCount.rds",
+        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.hg38_no_alt.ReadsCount.parquet",
         "efficient_dv_target_intervals": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/wgs_calling_regions.hg38_no_alt.interval_list",
         "exome_intervals": "s3://ultimagen-workflow-resources-us-east-1/hg38/annotation_intervals/exome.twist.bed",
         "giab_low_mappability_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/giab-stratificatons/mappability/GRCh38_lowmappabilityall.bed.gz",

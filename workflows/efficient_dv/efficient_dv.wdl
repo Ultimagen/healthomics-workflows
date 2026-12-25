@@ -35,7 +35,7 @@ import "haplotype_sampling.wdl" as HSampling
 workflow EfficientDV {
   input {
     # Workflow args
-    String pipeline_version = "1.38.1" # !UnusedDeclaration
+    String pipeline_version = "1.39.0" # !UnusedDeclaration
     String base_file_name
 
     # Mandatory inputs
@@ -77,12 +77,15 @@ workflow EfficientDV {
     Float p_error = 0.005
     Int? gq_resolution_override
     Array[Int]? gq_bins
+    Boolean? gvcf_disable_blocking_override
+    Int? hcr_gq_threshold_override
     Array[Int] optimal_coverages = [ 50 ]
     Boolean cap_at_optimal_coverage = false
     Boolean output_realignment = false
     Boolean single_strand_filter = false
-    Boolean keep_duplicates = true
+    Boolean keep_duplicates
     Boolean add_ins_size_channel = true
+    String? make_examples_image_encoding
     String? ug_make_examples_extra_args
     Boolean log_make_examples_progress = false
     Boolean normalize_strand_bias
@@ -109,9 +112,11 @@ workflow EfficientDV {
     # call_variants inference args
     File? model_onnx
     File? model_serialized
+    File? model_serialized_second_pass
     #@wv defined(model_onnx) or defined(model_serialized)
-    Boolean? model_is_gpu_ensemble
-    #@wv defined(model_is_gpu_ensemble) and model_is_gpu_ensemble and ensemble_size >= 2 -> defined(model_onnx)
+    #@wv ensemble_size >= 2 -> (defined(model_onnx) or defined(model_serialized_second_pass))
+    #@wv defined(model_serialized_second_pass) -> ensemble_size >= 2
+    #@wv ensemble_size >= 2 -> (strong_call_threshold > 0 and strong_call_threshold <= 1)
     Int? optimization_level
     Boolean output_call_variants_tfrecords = false
     Boolean run_ploidy_estimation = false
@@ -189,6 +194,7 @@ workflow EfficientDV {
    #@wv defined(num_haplotypes) -> num_haplotypes > 0
    #@wv defined(gq_bins) -> not defined(gq_resolution_override)
    #@wv defined(gq_resolution_override) -> not defined(gq_bins)
+   #@wv defined(gvcf_disable_blocking_override) and gvcf_disable_blocking_override -> make_gvcf
    #@wv run_haplotype_sampling and not defined(pangenome_haplotypes) -> defined(ref_gbz_for_haplotypes)
    #@wv run_haplotype_sampling and not defined(pangenome_haplotypes) -> defined(ref_hapl)
    #@wv run_haplotype_sampling and not defined(pangenome_haplotypes) -> defined(num_haplotypes)
@@ -384,6 +390,16 @@ workflow EfficientDV {
       help: "GQ bins to use instead of a fixed resolution (overrides gq_resolution)",
       category: "param_optional"
     }
+    gvcf_disable_blocking_override: {
+      type: "Boolean",
+      help: "Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false",
+      category: "param_optional"
+    }
+    hcr_gq_threshold_override: {
+      type: "Int",
+      help: "Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20)",
+      category: "param_optional"
+    }
     optimal_coverages: {
       type: "Array[Int]",
       help: "Each sample is downsampled to the \"optimal coverage\" (dictated by the coverage of the training set). Downsampling method is determined by cap_at_optimal_coverage.",
@@ -422,6 +438,11 @@ workflow EfficientDV {
     add_ins_size_channel : {
       type: "Boolean",
       help: "Use a channel with the insertion size (depends on the model).",
+      category: "param_advanced"
+    }
+    make_examples_image_encoding: {
+      type: "String",
+      help: "Pileup image encoding written by make_examples: compact (lossless, smaller and faster) or raw. Optional, default compact. call_variants reads both",
       category: "param_advanced"
     }
     ug_make_examples_extra_args: {
@@ -480,16 +501,16 @@ workflow EfficientDV {
         category: "param_optional"
     }
     model_onnx: {
-      help: "ONNX model used to build a TensorRT inference engine. Required unless model_serialized is supplied.",
+      help: "ONNX model used to build the TensorRT engine. Required unless model_serialized is supplied (and, if ensemble_size >= 2, unless model_serialized_second_pass is). Ensemble mode is derived from it.",
       category: "ref_optional"
     }
     model_serialized: {
-      help: "Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass; GPU ensemble second-pass inference still requires model_onnx.",
+      help: "Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the second pass.",
       category: "ref_optional"
     }
-    model_is_gpu_ensemble: {
-      help: "Use a dynamic ensemble_k ONNX model for both passes: call_variants freezes first-pass k to 1 and second-pass k to ensemble_size. Leave false for ordinary models to retain local second-pass subpasses.",
-      category: "param_advanced"
+    model_serialized_second_pass: {
+      help: "Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2.",
+      category: "ref_optional"
     }
     optimization_level: {
       type: "Int",
@@ -505,7 +526,7 @@ workflow EfficientDV {
       category: "param_optional"
     }
     sex_chromosomes: {
-      help: "Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references.",
+      help: "Sex chromosome names to exclude from autosomal ploidy baseline and to convert to haploid outside the PARs for XY samples. Defaults support chr-prefixed and non-prefixed human references.",
       type: "Array[String]",
       category: "param_optional"
     }
@@ -719,12 +740,12 @@ workflow EfficientDV {
 
     strong_call_threshold: {
       type: "Float",
-      help: "call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
+      help: "call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
       category: "param_optional"
     }
     ensemble_size: {
       type: "Int",
-      help: "Second-pass GPU ensemble k when model_is_gpu_ensemble is true, otherwise number of local subpasses. Values <= 1 disable second-pass inference; values >= 2 enable it.",
+      help: "Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses.",
       category: "param_optional"
     }
     ensemble_reference_rows: {
@@ -886,6 +907,8 @@ workflow EfficientDV {
   Int hap_band_total_height = select_first([computed_haps_read_rows, max_pileup_read_rows]) + ensemble_reference_rows
 
   Int gq_resolution = select_first([gq_resolution_override, 5])
+  Boolean gvcf_disable_blocking = select_first([gvcf_disable_blocking_override, false])
+  Int hcr_gq_threshold = select_first([hcr_gq_threshold_override, 20])
   scatter (interval in ScatterIntervalList.out){
     call UGDVTasks.UGMakeExamples {
       input:
@@ -920,10 +943,12 @@ workflow EfficientDV {
         p_error = p_error,
         gq_resolution = gq_resolution,
         gq_bins = gq_bins,
+        gvcf_disable_blocking = gvcf_disable_blocking,
         single_strand_filter = single_strand_filter,
         min_fraction_single_strand_non_snps = min_fraction_single_strand_non_snps,
         keep_duplicates = keep_duplicates,
         add_ins_size_channel = add_ins_size_channel,
+        image_encoding = select_first([make_examples_image_encoding, "compact"]),
         extra_args = ug_make_examples_extra_args,
         prioritize_alt_supporting_reads = prioritize_alt_supporting_reads,
         active_areas_min_base_quality = active_areas_min_base_quality,
@@ -952,7 +977,7 @@ workflow EfficientDV {
       examples = examples_array,
       model_onnx = model_onnx,
       model_serialized = model_serialized,
-      model_is_gpu_ensemble = select_first([model_is_gpu_ensemble, false]),
+      model_serialized_second_pass = model_serialized_second_pass,
       docker = global.ug_call_variants_docker,
       call_variants_uncompr_buf_size_gb = call_variants_uncompr_buf_size_gb,
       gpu_tier_order = call_variants_gpu_tier_order,
@@ -1003,6 +1028,8 @@ workflow EfficientDV {
       background_cram_index_files = background_cram_index_files_for_post_processing,
       gvcf_records = gvcf_records,
       make_gvcf    = make_gvcf,
+      gvcf_disable_blocking = gvcf_disable_blocking,
+      hcr_gq_threshold = hcr_gq_threshold,
       recalibrate_vaf = recalibrate_vaf,
       is_somatic = is_somatic,
       ref = references.ref_fasta,
@@ -1081,9 +1108,32 @@ workflow EfficientDV {
           input_vcf_index = raw_output_vcf_index,
           sample_id = base_file_name,
           par_regions = par_regions,
-          docker = global.ugbio_filtering_docker,
+          ref_fasta = references.ref_fasta,
+          ref_fasta_index = references.ref_fasta_index,
+          sex_chromosomes = sex_chromosomes,
+          input_hcr = UGPostProcessing.gvcf_hcr,
+          hcr_gq_threshold = hcr_gq_threshold,
+          docker = global.ug_make_examples_docker,
           preemptibles = 1,
           monitoring_script = monitoring_script
+      }
+
+      if (make_gvcf) {
+        call PostProcesTasks.SuppressHetOnSexChromosomes as SuppressHetOnSexChromosomesGvcf {
+          input:
+            input_vcf = UGPostProcessing.gvcf_file,
+            input_vcf_index = UGPostProcessing.gvcf_file_index,
+            input_hcr = UGPostProcessing.gvcf_hcr,
+            hcr_gq_threshold = hcr_gq_threshold,
+            sample_id = base_file_name,
+            par_regions = par_regions,
+            ref_fasta = references.ref_fasta,
+            ref_fasta_index = references.ref_fasta_index,
+            sex_chromosomes = sex_chromosomes,
+            docker = global.ug_make_examples_docker,
+            preemptibles = 1,
+            monitoring_script = monitoring_script
+        }
       }
     }
   }
@@ -1113,9 +1163,9 @@ workflow EfficientDV {
   }
 
   if (make_gvcf) {
-    File gvcf_maybe = UGPostProcessing.gvcf_file
-    File gvcf_index_maybe = UGPostProcessing.gvcf_file_index
-    File gvcf_hcr_maybe = UGPostProcessing.gvcf_hcr
+    File gvcf_maybe = select_first([SuppressHetOnSexChromosomesGvcf.haploid_vcf, UGPostProcessing.gvcf_file])
+    File gvcf_index_maybe = select_first([SuppressHetOnSexChromosomesGvcf.haploid_vcf_index, UGPostProcessing.gvcf_file_index])
+    File gvcf_hcr_maybe = select_first([SuppressHetOnSexChromosomesGvcf.haploid_hcr, UGPostProcessing.gvcf_hcr])
   }
 
   call UGDVTasks.QCReport {

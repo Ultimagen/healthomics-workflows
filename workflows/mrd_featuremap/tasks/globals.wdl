@@ -15,9 +15,9 @@ workflow Globals {
         "ubuntu_docker": "ubuntu:focal",
         "bcftools_docker": "staphb/bcftools:1.19",
         "monitoring_script": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh",
-        "ugbio_core_docker": "ultimagenomics/ugbio_core:1.36.0",
+        "ugbio_core_docker": "ultimagenomics/ugbio_core:1.37.0",
         "ugbio_mrd_docker": "ultimagenomics/ugbio_mrd:1.36.0",
-        "ugbio_featuremap_docker": "ultimagenomics/ugbio_featuremap:1.28.0",
+        "ugbio_featuremap_docker": "ultimagenomics/ugbio_featuremap:1.37.0",
         "mosdepth_docker": "quay.io/biocontainers/mosdepth:0.3.14--h87be163_2"
 }
 }

@@ -1,50 +1,22 @@
 {
-    "GermlineCNVPipeline.CnmopsCNVCalling.SingleSampleReadsCount.ref_seq_names": {
-        "description": "Chromosome names for which reads counts will be calculated. Mutually exclusive with genome_windows",
-        "optional": true
-    },
-    "GermlineCNVPipeline.CnmopsCNVCalling.SingleSampleReadsCount.window_length": {
-        "description": "Window lenght for which reads counts will be calculated for. Mutually exclusive with genome_windows",
-        "optional": true
-    },
-    "GermlineCNVPipeline.CnmopsCNVCalling.cap_coverage_override": {
-        "description": "whether to cap extremely high average coverage windows to 2*cohort's average coverage quantile 99.9% value",
-        "optional": true
-    },
-    "GermlineCNVPipeline.CnmopsCNVCalling.input_bam_file": {
-        "description": "Input sample BAM/CRAM file. one of the `input_bam_file`, `input_sample_reads_count` or `bed_graph` must be set",
-        "optional": true
-    },
-    "GermlineCNVPipeline.CnmopsCNVCalling.input_bam_file_index": {
-        "description": "Input sample BAI/CRAI index file",
-        "optional": true
-    },
-    "GermlineCNVPipeline.CnmopsCNVCalling.input_sample_reads_count": {
-        "description": "Inputs sample windowed coverage stored as GenomicRanges object in rds file. can be calculated using cn.mops::getReadCountsFromBAM R function.  one of the `input_bam_file`, `input_sample_reads_count` or `bed_graph` must be set",
-        "optional": true
-    },
-    "GermlineCNVPipeline.CnmopsCNVCalling.save_csv_override": {
-        "description": "Whether to save sample reads counts/cohort including sample/cnmops output data in csv format (additionally to RDS format). Default is: False.",
-        "optional": true
-    },
-    "GermlineCNVPipeline.CnmopsCNVCalling.save_hdf_override": {
-        "description": "Whether to save sample reads counts/cohort including sample/cnmops output data in hdf5 format (additionally to RDS format). Default is: False.",
-        "optional": true
-    },
-    "GermlineCNVPipeline.CnmopsCoverage.merged_loci_bed": {
+    "GermlineCNVPipeline.CnmopsCNVCalling.SampleCoverage.merged_loci_bed": {
         "description": "Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given.",
         "optional": true
     },
-    "GermlineCNVPipeline.CnmopsCoverage.no_per_base": {
+    "GermlineCNVPipeline.CnmopsCNVCalling.SampleCoverage.no_per_base": {
         "description": "When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs.",
+        "optional": true
+    },
+    "GermlineCNVPipeline.CnmopsCNVCalling.bed_graph": {
+        "description": "Previously calculated input bedGraph files holding the coverage per base (outputs with the sequencing data); several files: their window means are summed. one of the `input_bam_file` or `bed_graph` must be set",
+        "optional": true
+    },
+    "GermlineCNVPipeline.DepthTrack.keep_per_base": {
+        "description": "Output mosdepth's per-base depth (per_base_depth, e.g. for cn.mops); needs no_per_base false. Default false: the per-base file is deleted",
         "optional": true
     },
     "GermlineCNVPipeline.DepthTrack.merged_loci_bed": {
         "description": "Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given.",
-        "optional": true
-    },
-    "GermlineCNVPipeline.DepthTrack.per_base_bedgraph": {
-        "description": "Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false",
         "optional": true
     },
     "GermlineCNVPipeline.base_file_name": {
@@ -84,7 +56,7 @@
         "optional": true
     },
     "GermlineCNVPipeline.cohort_reads_count_matrix_override": {
-        "description": "cn.mops cohort reads count matrix (rds) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort",
+        "description": "cn.mops cohort reads count matrix (parquet, ugbio_cnv build_cohort_counts) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort",
         "optional": true
     },
     "GermlineCNVPipeline.create_md5_checksum_outputs": {

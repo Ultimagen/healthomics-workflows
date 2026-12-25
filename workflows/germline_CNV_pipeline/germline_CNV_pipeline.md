@@ -58,7 +58,7 @@ Runs single sample germline CNV calling without a cohort: <br>1. 100 bp read dep
 <p name="GermlineCNVPipeline.cohort_reads_count_matrix_override">
         <b>GermlineCNVPipeline.cohort_reads_count_matrix_override</b><br />
         <i>File? </i> &mdash;
-         cn.mops cohort reads count matrix (rds) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort <br />
+         cn.mops cohort reads count matrix (parquet, ugbio_cnv build_cohort_counts) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort <br />
 </p>
 <p name="GermlineCNVPipeline.sv_calls_vcf">
         <b>GermlineCNVPipeline.sv_calls_vcf</b><br />
@@ -75,30 +75,10 @@ Runs single sample germline CNV calling without a cohort: <br>1. 100 bp read dep
         <i>Boolean </i> &mdash;
          Create md5 checksum for requested output files <br />
 </p>
-<p name="GermlineCNVPipeline.CnmopsCNVCalling.input_bam_file">
-        <b>GermlineCNVPipeline.CnmopsCNVCalling.input_bam_file</b><br />
-        <i>File? </i> &mdash;
-         Input sample BAM/CRAM file. one of the `input_bam_file`, `input_sample_reads_count` or `bed_graph` must be set <br />
-</p>
-<p name="GermlineCNVPipeline.CnmopsCNVCalling.input_bam_file_index">
-        <b>GermlineCNVPipeline.CnmopsCNVCalling.input_bam_file_index</b><br />
-        <i>File? </i> &mdash;
-         Input sample BAI/CRAI index file <br />
-</p>
-<p name="GermlineCNVPipeline.CnmopsCNVCalling.input_sample_reads_count">
-        <b>GermlineCNVPipeline.CnmopsCNVCalling.input_sample_reads_count</b><br />
-        <i>File? </i> &mdash;
-         Inputs sample windowed coverage stored as GenomicRanges object in rds file. can be calculated using cn.mops::getReadCountsFromBAM R function.  one of the `input_bam_file`, `input_sample_reads_count` or `bed_graph` must be set <br />
-</p>
-<p name="GermlineCNVPipeline.CnmopsCNVCalling.SingleSampleReadsCount.ref_seq_names">
-        <b>GermlineCNVPipeline.CnmopsCNVCalling.SingleSampleReadsCount.ref_seq_names</b><br />
-        <i>Array[String]? </i> &mdash;
-         Chromosome names for which reads counts will be calculated. Mutually exclusive with genome_windows <br />
-</p>
-<p name="GermlineCNVPipeline.CnmopsCNVCalling.SingleSampleReadsCount.window_length">
-        <b>GermlineCNVPipeline.CnmopsCNVCalling.SingleSampleReadsCount.window_length</b><br />
-        <i>Int? </i> &mdash;
-         Window lenght for which reads counts will be calculated for. Mutually exclusive with genome_windows <br />
+<p name="GermlineCNVPipeline.CnmopsCNVCalling.bed_graph">
+        <b>GermlineCNVPipeline.CnmopsCNVCalling.bed_graph</b><br />
+        <i>Array[File]? </i> &mdash;
+         Previously calculated input bedGraph files holding the coverage per base (outputs with the sequencing data); several files: their window means are summed. one of the `input_bam_file` or `bed_graph` must be set <br />
 </p>
 
 ### Optional parameters
@@ -142,35 +122,20 @@ Runs single sample germline CNV calling without a cohort: <br>1. 100 bp read dep
         <i>File? </i> &mdash;
          Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given. <br />
 </p>
-<p name="GermlineCNVPipeline.DepthTrack.per_base_bedgraph">
-        <b>GermlineCNVPipeline.DepthTrack.per_base_bedgraph</b><br />
+<p name="GermlineCNVPipeline.DepthTrack.keep_per_base">
+        <b>GermlineCNVPipeline.DepthTrack.keep_per_base</b><br />
         <i>Boolean </i> &mdash;
-         Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false <br />
+         Output mosdepth's per-base depth (per_base_depth, e.g. for cn.mops); needs no_per_base false. Default false: the per-base file is deleted <br />
 </p>
-<p name="GermlineCNVPipeline.CnmopsCoverage.merged_loci_bed">
-        <b>GermlineCNVPipeline.CnmopsCoverage.merged_loci_bed</b><br />
+<p name="GermlineCNVPipeline.CnmopsCNVCalling.SampleCoverage.merged_loci_bed">
+        <b>GermlineCNVPipeline.CnmopsCNVCalling.SampleCoverage.merged_loci_bed</b><br />
         <i>File? </i> &mdash;
          Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given. <br />
 </p>
-<p name="GermlineCNVPipeline.CnmopsCoverage.no_per_base">
-        <b>GermlineCNVPipeline.CnmopsCoverage.no_per_base</b><br />
+<p name="GermlineCNVPipeline.CnmopsCNVCalling.SampleCoverage.no_per_base">
+        <b>GermlineCNVPipeline.CnmopsCNVCalling.SampleCoverage.no_per_base</b><br />
         <i>Boolean </i> &mdash;
          When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs. <br />
-</p>
-<p name="GermlineCNVPipeline.CnmopsCNVCalling.cap_coverage_override">
-        <b>GermlineCNVPipeline.CnmopsCNVCalling.cap_coverage_override</b><br />
-        <i>Boolean? </i> &mdash;
-         whether to cap extremely high average coverage windows to 2*cohort's average coverage quantile 99.9% value <br />
-</p>
-<p name="GermlineCNVPipeline.CnmopsCNVCalling.save_hdf_override">
-        <b>GermlineCNVPipeline.CnmopsCNVCalling.save_hdf_override</b><br />
-        <i>Boolean? </i> &mdash;
-         Whether to save sample reads counts/cohort including sample/cnmops output data in hdf5 format (additionally to RDS format). Default is: False. <br />
-</p>
-<p name="GermlineCNVPipeline.CnmopsCNVCalling.save_csv_override">
-        <b>GermlineCNVPipeline.CnmopsCNVCalling.save_csv_override</b><br />
-        <i>Boolean? </i> &mdash;
-         Whether to save sample reads counts/cohort including sample/cnmops output data in csv format (additionally to RDS format). Default is: False. <br />
 </p>
 </details>
 
@@ -206,13 +171,13 @@ Runs single sample germline CNV calling without a cohort: <br>1. 100 bp read dep
         <i>File</i><br />
         Final CNV calls in bed format
 </p>
-<p name="GermlineCNVPipeline.combined_cnv_calls_bed_vcf">
-        <b>GermlineCNVPipeline.combined_cnv_calls_bed_vcf</b><br />
+<p name="GermlineCNVPipeline.combined_cnv_calls_vcf">
+        <b>GermlineCNVPipeline.combined_cnv_calls_vcf</b><br />
         <i>File</i><br />
         Final CNV calls in vcf format
 </p>
-<p name="GermlineCNVPipeline.combined_cnv_calls_bed_vcf_index">
-        <b>GermlineCNVPipeline.combined_cnv_calls_bed_vcf_index</b><br />
+<p name="GermlineCNVPipeline.combined_cnv_calls_vcf_index">
+        <b>GermlineCNVPipeline.combined_cnv_calls_vcf_index</b><br />
         <i>File</i><br />
         Index of the final CNV calls in vcf format
 </p>

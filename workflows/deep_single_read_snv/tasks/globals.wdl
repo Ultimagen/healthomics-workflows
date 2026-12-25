@@ -13,10 +13,10 @@ workflow Globals {
   GlobalVariables glob ={
         "broad_gatk_docker": "broadinstitute/gatk:4.6.0.0",
         "monitoring_script": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh",
-        "ugbio_featuremap_docker": "ultimagenomics/ugbio_featuremap:1.28.0",
-        "ugbio_srsnv_docker": "ultimagenomics/ugbio_srsnv:1.33.0",
-        "ugbio_deep_srsnv_docker": "ultimagenomics/ugbio_deep_srsnv:1.7.0",
-        "featuremap_docker": "ultimagenomics/featuremap:1.3.0"
+        "ugbio_featuremap_docker": "ultimagenomics/ugbio_featuremap:1.37.0",
+        "ugbio_srsnv_docker": "ultimagenomics/ugbio_srsnv:1.37.0",
+        "ugbio_deep_srsnv_docker": "ultimagenomics/ugbio_deep_srsnv:1.10.0",
+        "featuremap_docker": "ultimagenomics/featuremap:1.4.0"
 }
 }
 

@@ -24,11 +24,11 @@ version 1.0
 #   python -m python_libs.wdl_pipeline_gen check
 # which fails if this file and the spec have drifted apart.
 #
-# generated-from: pipelines.yaml@1fc751b5fe0f
+# generated-from: pipelines.yaml@cfc5d15edf66
 # ------------------------------------------------------------------------------
 
 # DESCRIPTION
-# Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel calling with EfficientDV, CNV, structural variant, short tandem repeat, HLA, pharmacogenomics and segmental duplication analysis. Every stage is switched by its own run_* flag, all of which default to true.
+# Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel calling with EfficientDV (whole genome, plus mitochondrial calling on chrM), CNV, structural variant, short tandem repeat, HLA, pharmacogenomics and segmental duplication analysis. Every stage is switched by its own run_* flag, all of which default to true.
 
 import "efficient_dv.wdl" as EfficientDVSubWF
 import "germline_CNV_pipeline.wdl" as CNVSubWF
@@ -40,12 +40,13 @@ import "segdup.wdl" as SegDupSubWF
 
 workflow GermlinePipeline {
   input {
-    String pipeline_version = "1.38.1" # !UnusedDeclaration
+    String pipeline_version = "1.39.0" # !UnusedDeclaration
 
     # ---- GermlinePipeline inputs ----
     Array[File] input_cram_bam_list
     Array[File] input_cram_bam_index_list
     Boolean run_variant_calling = true
+    Boolean run_mito_variant_calling = true
     Boolean run_cnv = true
     Boolean run_sv = true
     Boolean run_str = true
@@ -57,6 +58,8 @@ workflow GermlinePipeline {
     String base_file_name
     String reference_genome = "hg38"
     File? monitoring_script_input
+    Boolean run_ploidy_estimation = false
+    Array[String] sex_chromosomes = ["chrX", "chrY", "X", "Y"]
     String? cloud_provider_override
     Boolean? no_address_override
     Boolean is_paired_end = false
@@ -78,7 +81,7 @@ workflow GermlinePipeline {
     Boolean dv_add_ins_size_channel = true
     String dv_dummy_input_for_call_caching = ""
     Int dv_ensemble_size = 0
-    Boolean dv_keep_duplicates = true
+    Boolean? dv_keep_duplicates
     Int dv_max_reads_per_partition = 1500
     Int dv_min_base_quality = 5
     Float dv_min_fraction_single_strand_non_snps = 0.15
@@ -99,16 +102,19 @@ workflow GermlinePipeline {
     File? germline_vcf
     Array[Int]? gq_bins
     Int? gq_resolution_override
+    Boolean? gvcf_disable_blocking_override
     Float? h_indel_allele_frequency_ratio
     Float? h_indel_vaf_to_pass
     File? haplotype_alignment_reference_fasta
     File? haplotype_alignment_reference_fasta_index
     String? haplotype_minimap_extra_args
     Int hard_qual_filter = 1
+    Int? hcr_gq_threshold_override
     Boolean? include_reference_in_haplotypes
     String? input_flow_order
     String? intervals_string
     Boolean log_make_examples_progress = false
+    String? make_examples_image_encoding
     Boolean? make_gvcf
     Float min_fraction_hmer_indels = 0.12
     Float min_fraction_non_hmer_indels = 0.06
@@ -117,7 +123,7 @@ workflow GermlinePipeline {
     Int min_read_count_hmer_indels = 2
     Int min_read_count_non_hmer_indels = 2
     Int min_read_count_snps = 2
-    Boolean? model_is_gpu_ensemble
+    File? model_serialized_second_pass
     Boolean? normalize_strand_bias
     Int? num_haplotypes
     Int? optimization_level
@@ -137,9 +143,7 @@ workflow GermlinePipeline {
     Float roh_af_default = 0.6
     File? roh_blacklist_override
     Boolean run_haplotype_sampling = false
-    Boolean run_ploidy_estimation = false
     Boolean run_roh = false
-    Array[String] sex_chromosomes = ["chrX", "chrY", "X", "Y"]
     Array[Float]? strand_bias_normalization_thresholds
     Float strong_call_threshold = 0.995
     Boolean trim_soft_clips = true
@@ -147,6 +151,94 @@ workflow GermlinePipeline {
     Int? ug_make_examples_cpus_override
     Float? ug_make_examples_memory_override
     String ug_post_processing_extra_args = ""
+
+    # ---- MitoVariantCalling (EfficientDV, wdls/efficient_dv.wdl) ----
+    Int mt_active_areas_min_base_quality = 5
+    Boolean mt_add_ins_size_channel = true
+    Float? mt_allele_frequency_ratio
+    Array[File]? mt_annotation_intervals
+    Array[File] mt_background_cram_files = []
+    Array[File] mt_background_cram_index_files = []
+    Int mt_call_variants_cpus = 8
+    String? mt_call_variants_gpu_type_override
+    Int mt_call_variants_gpus = 1
+    Int mt_call_variants_threads = 8
+    Int mt_call_variants_uncompr_buf_size_gb = 1
+    Boolean mt_cap_at_optimal_coverage = false
+    Int mt_dbg_min_base_quality = 0
+    Boolean? mt_diploid_sampling_in_haplotypes
+    String mt_dummy_input_for_call_caching = ""
+    Int mt_ensemble_reference_rows = 5
+    Int mt_ensemble_size = 0
+    File? mt_germline_vcf
+    Array[Int]? mt_gq_bins
+    Int? mt_gq_resolution_override
+    Boolean? mt_gvcf_disable_blocking_override
+    Float? mt_h_indel_allele_frequency_ratio
+    Float? mt_h_indel_vaf_to_pass
+    File? mt_haplotype_alignment_reference_fasta
+    File? mt_haplotype_alignment_reference_fasta_index
+    String? mt_haplotype_minimap_extra_args
+    Int mt_hard_qual_filter = 1
+    Int? mt_hcr_gq_threshold_override
+    Boolean? mt_include_reference_in_haplotypes
+    String? mt_input_flow_order
+    String? mt_intervals_string
+    Boolean? mt_keep_duplicates
+    Boolean mt_log_make_examples_progress = false
+    String? mt_make_examples_image_encoding
+    Boolean? mt_make_gvcf
+    Int mt_max_reads_per_partition = 1500
+    Int mt_min_base_quality = 5
+    Float mt_min_fraction_hmer_indels = 0.12
+    Float mt_min_fraction_non_hmer_indels = 0.06
+    Float mt_min_fraction_single_strand_non_snps = 0.15
+    Float mt_min_fraction_snps = 0.12
+    Int mt_min_hmer_plus_one_candidate = 7
+    Int mt_min_mapping_quality = 5
+    Int mt_min_read_count_hmer_indels = 2
+    Int mt_min_read_count_non_hmer_indels = 2
+    Int mt_min_read_count_snps = 2
+    Int mt_min_variant_quality_exome_hmer_indels = 20
+    Int mt_min_variant_quality_hmer_indels = 5
+    Int mt_min_variant_quality_non_hmer_indels = 0
+    Int mt_min_variant_quality_snps = 0
+    File? mt_model_onnx
+    File? mt_model_serialized
+    File? mt_model_serialized_second_pass
+    Boolean? mt_normalize_strand_bias
+    Int? mt_num_haplotypes
+    Int mt_num_shards = 40
+    Array[Int] mt_optimal_coverages = [50]
+    Int? mt_optimization_level
+    Boolean mt_output_call_variants_tfrecords = false
+    Boolean mt_output_realignment = false
+    File? mt_override_target_intervals
+    Float mt_p_error = 0.005
+    File? mt_pangenome_haplotypes
+    File? mt_pangenome_haplotypes_index
+    Int mt_preemptible_tries = 1
+    Boolean mt_prioritize_alt_supporting_reads = false
+    Boolean mt_prioritize_high_quality_reads = true
+    Boolean? mt_recalibrate_vaf
+    File? mt_ref_dbsnp
+    File? mt_ref_dbsnp_index
+    File? mt_ref_gbz_for_haplotypes
+    File? mt_ref_hapl
+    Float mt_roh_af_default = 0.6
+    File? mt_roh_blacklist_override
+    Boolean mt_run_haplotype_sampling = false
+    Boolean mt_run_roh = false
+    Int mt_scatter_intervals_break = 10000000
+    Boolean mt_single_strand_filter = false
+    Array[Float]? mt_strand_bias_normalization_thresholds
+    Float mt_strong_call_threshold = 0.995
+    Boolean mt_trim_soft_clips = true
+    Int? mt_ug_call_variants_extra_mem
+    Int? mt_ug_make_examples_cpus_override
+    String? mt_ug_make_examples_extra_args
+    Float? mt_ug_make_examples_memory_override
+    String mt_ug_post_processing_extra_args = ""
 
     # ---- CNV (GermlineCNVPipeline, wdls/germline_CNV_pipeline.wdl) ----
     String? chrX_name_override
@@ -186,7 +278,6 @@ workflow GermlinePipeline {
     Int? extended_mate_recovery_max_ref_span
     Int? germline_link_variants_memory_override
     GiraffeParameters? giraffe_parameters
-    String? gridss_metrics_interval
     Int? homopolymer_length
     Array[File] input_tumor_crams = []
     Array[File] input_tumor_crams_indexes = []
@@ -220,7 +311,7 @@ workflow GermlinePipeline {
     File? wgs_calling_interval_list_override
 
     # ---- STR (STRGenotyper, wdls/str_genotyper.wdl) ----
-    Boolean haploid = false
+    String? karyotype
     Int max_repeat = 100
     Int? memory_gb_override
     Float micro_allele_consensus_ratio = 0.8
@@ -229,7 +320,6 @@ workflow GermlinePipeline {
     Float min_score_ratio = 0.85
     Boolean output_detailed_csv = true
     Boolean output_summary_csv = true
-    Boolean paired_end = false
     Float pcr_artefact_pvalue = 0.01
     Float pcr_artefact_rate = 0.02
     Boolean pcr_artefact_test = true
@@ -280,7 +370,12 @@ workflow GermlinePipeline {
     # winval validations
     #@wv run_variant_calling -> defined(make_gvcf)
     #@wv run_variant_calling -> defined(recalibrate_vaf)
+    #@wv run_variant_calling -> defined(dv_keep_duplicates)
     #@wv run_variant_calling -> defined(normalize_strand_bias)
+    #@wv run_mito_variant_calling -> defined(mt_make_gvcf)
+    #@wv run_mito_variant_calling -> defined(mt_recalibrate_vaf)
+    #@wv run_mito_variant_calling -> defined(mt_keep_duplicates)
+    #@wv run_mito_variant_calling -> defined(mt_normalize_strand_bias)
     #@wv run_cnv -> defined(skip_filtering)
     #@wv run_cnv -> defined(cushion_size)
     #@wv run_sv -> defined(ua_parameters)
@@ -305,7 +400,11 @@ workflow GermlinePipeline {
     #@wv run_segdup -> defined(segdup_model_onnx)
     #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy", "hg38_no_alt"}
     #@wv run_variant_calling -> (defined(dv_model_onnx) or defined(dv_model_serialized))
+    #@wv run_mito_variant_calling -> (defined(mt_model_onnx) or defined(mt_model_serialized))
     #@wv run_cnv and run_cnmops -> defined(ploidy_file)
+    #@wv run_variant_calling and dv_ensemble_size >= 2 -> (defined(dv_model_onnx) or defined(model_serialized_second_pass))
+    #@wv defined(model_serialized_second_pass) -> dv_ensemble_size >= 2
+    #@wv run_variant_calling and dv_ensemble_size >= 2 -> (strong_call_threshold > 0 and strong_call_threshold <= 1)
     #@wv not(" " in base_file_name or "#" in base_file_name or "," in base_file_name)
     #@wv len(input_cram_bam_list) == len(input_cram_bam_index_list)
     #@wv len(input_cram_bam_list) > 0
@@ -314,12 +413,13 @@ workflow GermlinePipeline {
   }
 
   meta {
-    description: "Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel calling with EfficientDV, CNV, structural variant, short tandem repeat, HLA, pharmacogenomics and segmental duplication analysis. Every stage is switched by its own run_* flag, all of which default to true."
+    description: "Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel calling with EfficientDV (whole genome, plus mitochondrial calling on chrM), CNV, structural variant, short tandem repeat, HLA, pharmacogenomics and segmental duplication analysis. Every stage is switched by its own run_* flag, all of which default to true."
     author: "Ultima Genomics"
     WDL_AID: { exclude: [
       "cnv_preemptible_tries_override",
       "dv_dummy_input_for_call_caching",
       "hla_preemptible_tries_override",
+      "mt_dummy_input_for_call_caching",
       "pgx_preemptible_tries",
       "pipeline_version",
       "str_no_address",
@@ -343,6 +443,11 @@ workflow GermlinePipeline {
     }
     run_variant_calling: {
       help: "Run SNV/indel variant calling (EfficientDV). Needs a CRAM with real coverage: EfficientDV aborts when the measured median coverage is 0",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    run_mito_variant_calling: {
+      help: "Run mitochondrial (chrM) SNV/indel calling: a second EfficientDV run with the Mitochondria germline use case, restricted to chrM. The whole-genome calling intervals exclude chrM",
       type: "Boolean",
       category: "param_optional"
     }
@@ -377,7 +482,7 @@ workflow GermlinePipeline {
       category: "param_optional"
     }
     base_file_name: {
-      help: "(shared: VariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Prefix for name of all output files",
+      help: "(shared: VariantCalling, MitoVariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Prefix for name of all output files",
       type: "String",
       category: "input_required"
     }
@@ -387,22 +492,32 @@ workflow GermlinePipeline {
       category: "input_optional"
     }
     monitoring_script_input: {
-      help: "(shared: VariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Monitoring script override for AWS HealthOmics workflow templates multi-region support",
+      help: "(shared: VariantCalling, MitoVariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Monitoring script override for AWS HealthOmics workflow templates multi-region support",
       type: "File",
       category: "input_optional"
     }
+    run_ploidy_estimation: {
+      help: "Run ploidy estimation: VCF-based in VariantCalling (chrX/Y haploid conversion) and CRAM-based (sex only) in STR (XY: chrX/chrY loci outside the PARs called haploid). Default: false; enabled by germline use cases.",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    sex_chromosomes: {
+      help: "Sex chromosome names for ploidy estimation (VariantCalling, STR) and STR haploid calling. Defaults support chr-prefixed and non-prefixed human references.",
+      type: "Array[String]",
+      category: "param_optional"
+    }
     cloud_provider_override: {
-      help: "(shared: VariantCalling, CNV, SV, HLA, PGx, SegDup) cloud_provider_override",
+      help: "(shared: VariantCalling, MitoVariantCalling, CNV, SV, HLA, PGx, SegDup) cloud_provider_override",
       type: "String",
       category: "input_optional"
     }
     no_address_override: {
-      help: "(shared: VariantCalling, CNV, HLA, PGx) Whether to disable assigning external IP addresses to VMs (relevant for Google)",
+      help: "(shared: VariantCalling, MitoVariantCalling, CNV, HLA, PGx) Whether to disable assigning external IP addresses to VMs (relevant for Google)",
       type: "Boolean",
       category: "param_advanced"
     }
     is_paired_end: {
-      help: "Input reads are paired-end: read-pair scoring in SV haplotype rematching and discordant-pair CNV candidates",
+      help: "Input reads are paired-end: read-pair scoring in SV haplotype rematching, discordant-pair CNV candidates and STR paired-end genotyping",
       type: "Boolean",
       category: "param_optional"
     }
@@ -482,7 +597,7 @@ workflow GermlinePipeline {
       category: "input_optional"
     }
     dv_ensemble_size: {
-      help: "(VariantCalling) Second-pass GPU ensemble k when model_is_gpu_ensemble is true, otherwise number of local subpasses. Values <= 1 disable second-pass inference; values >= 2 enable it.",
+      help: "(VariantCalling) Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses.",
       type: "Int",
       category: "param_optional"
     }
@@ -532,12 +647,12 @@ workflow GermlinePipeline {
       category: "param_optional"
     }
     dv_model_onnx: {
-      help: "(VariantCalling) ONNX model used to build a TensorRT inference engine. Required unless model_serialized is supplied.",
+      help: "(VariantCalling) ONNX model used to build the TensorRT engine. Required unless model_serialized is supplied (and, if ensemble_size >= 2, unless model_serialized_second_pass is). Ensemble mode is derived from it.",
       type: "File",
       category: "ref_optional"
     }
     dv_model_serialized: {
-      help: "(VariantCalling) Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass; GPU ensemble second-pass inference still requires model_onnx.",
+      help: "(VariantCalling) Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the second pass.",
       type: "File",
       category: "ref_optional"
     }
@@ -591,6 +706,11 @@ workflow GermlinePipeline {
       type: "Int",
       category: "param_optional"
     }
+    gvcf_disable_blocking_override: {
+      help: "Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false",
+      type: "Boolean",
+      category: "param_optional"
+    }
     h_indel_allele_frequency_ratio: {
       help: "Minimal ratio between the allele frequency in tumor and normal for h-indels for vcf filtering",
       type: "Float",
@@ -621,6 +741,11 @@ workflow GermlinePipeline {
       type: "Int",
       category: "param_optional"
     }
+    hcr_gq_threshold_override: {
+      help: "Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20)",
+      type: "Int",
+      category: "param_optional"
+    }
     include_reference_in_haplotypes: {
       help: "Include the reference sequence in the sampled haplotypes",
       type: "Boolean",
@@ -640,6 +765,11 @@ workflow GermlinePipeline {
       help: "Cause make_examples to output detailed progress information (for debugging)",
       type: "Boolean",
       category: "param_optional"
+    }
+    make_examples_image_encoding: {
+      help: "Pileup image encoding written by make_examples: compact (lossless, smaller and faster) or raw. Optional, default compact. call_variants reads both",
+      type: "String",
+      category: "param_advanced"
     }
     make_gvcf: {
       help: "Whether to generate a gvcf. Default: False",
@@ -681,10 +811,10 @@ workflow GermlinePipeline {
       type: "Int",
       category: "param_optional"
     }
-    model_is_gpu_ensemble: {
-      help: "Use a dynamic ensemble_k ONNX model for both passes: call_variants freezes first-pass k to 1 and second-pass k to ensemble_size. Leave false for ordinary models to retain local second-pass subpasses.",
-      type: "Boolean",
-      category: "param_advanced"
+    model_serialized_second_pass: {
+      help: "Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2.",
+      type: "File",
+      category: "ref_optional"
     }
     normalize_strand_bias: {
       help: "Whether to normalize the strand bias in the images. This is useful for WES calling, where target enrichment may introduce strand bias between alleles.",
@@ -781,19 +911,9 @@ workflow GermlinePipeline {
       type: "Boolean",
       category: "param_optional"
     }
-    run_ploidy_estimation: {
-      help: "Run VCF-based ploidy estimation and chrX/Y haploid conversion for germline samples. Default: false; enabled by germline use cases.",
-      type: "Boolean",
-      category: "param_optional"
-    }
     run_roh: {
       help: "Whether to call runs of homozygosity (ROH). Enabled by default in the germline WGS use-cases, off otherwise. Requires a reference genome that has a roh_blacklist resource (the hg38 builds and b37) unless roh_blacklist_override is given",
       type: "Boolean",
-      category: "param_optional"
-    }
-    sex_chromosomes: {
-      help: "Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references.",
-      type: "Array[String]",
       category: "param_optional"
     }
     strand_bias_normalization_thresholds: {
@@ -802,7 +922,7 @@ workflow GermlinePipeline {
       category: "param_advanced"
     }
     strong_call_threshold: {
-      help: "call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
+      help: "call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
       type: "Float",
       category: "param_optional"
     }
@@ -828,6 +948,436 @@ workflow GermlinePipeline {
     }
     ug_post_processing_extra_args: {
       help: "Additional arguments for post-processing",
+      type: "String",
+      category: "param_optional"
+    }
+    mt_active_areas_min_base_quality: {
+      help: "(MitoVariantCalling) Minimum base quality for active areas detection",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_add_ins_size_channel: {
+      help: "(MitoVariantCalling) Use a channel with the insertion size (depends on the model).",
+      type: "Boolean",
+      category: "param_advanced"
+    }
+    mt_allele_frequency_ratio: {
+      help: "(MitoVariantCalling) Minimal ratio between the allele frequency in tumor and normal for non h indels and snvs, for vcf filtering",
+      type: "Float",
+      category: "param_optional"
+    }
+    mt_annotation_intervals: {
+      help: "(MitoVariantCalling) List of bed files for VCF annotation",
+      type: "Array[File]",
+      category: "ref_optional"
+    }
+    mt_background_cram_files: {
+      help: "(MitoVariantCalling) Background (normal sample) cram files for somatic calling",
+      type: "Array[File]",
+      category: "input_optional"
+    }
+    mt_background_cram_index_files: {
+      help: "(MitoVariantCalling) Background (normal sample) cram index files for somatic calling",
+      type: "Array[File]",
+      category: "input_optional"
+    }
+    mt_call_variants_cpus: {
+      help: "(MitoVariantCalling) Number of CPUs for call_variants",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_call_variants_gpu_type_override: {
+      help: "(MitoVariantCalling) Pin AWS HealthOmics UGCallVariants to a single GPU tier (e.g. 'nvidia-tesla-t4', 'nvidia-tesla-a10g', 'nvidia-l4') instead of the L4->A10G->T4 fallback cascade; the pinned tier is retried up to 3 times for capacity. Leave unset for...",
+      type: "String",
+      category: "param_optional"
+    }
+    mt_call_variants_gpus: {
+      help: "(MitoVariantCalling) Number of GPUs for call_variants",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_call_variants_threads: {
+      help: "(MitoVariantCalling) Number of decompression threads for call_variants",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_call_variants_uncompr_buf_size_gb: {
+      help: "(MitoVariantCalling) Memory-sizing factor in GB per inference thread. It is retained for task memory allocation and is not passed to call_variants.",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_cap_at_optimal_coverage: {
+      help: "(MitoVariantCalling) Defines downsampling behavior. When false, then the reads are downsampled such that the average coverage equals \"optimal coverage\". When true, each position is downsampled to \"optimal coverage\".",
+      type: "Boolean",
+      category: "param_advanced"
+    }
+    mt_dbg_min_base_quality: {
+      help: "(MitoVariantCalling) Minimal base quality for local assembly of haplotypes",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_diploid_sampling_in_haplotypes: {
+      help: "(MitoVariantCalling) Use diploid sampling strategy for haplotype selection",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_dummy_input_for_call_caching: {
+      help: "(MitoVariantCalling) dummy_input_for_call_caching (forwarded to MitoVariantCalling.dummy_input_for_call_caching)",
+      type: "String",
+      category: "input_optional"
+    }
+    mt_ensemble_reference_rows: {
+      help: "(MitoVariantCalling) Reference rows per band, passed to call_variants as --second-pass-reference-lines",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_ensemble_size: {
+      help: "(MitoVariantCalling) Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses.",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_germline_vcf: {
+      help: "(MitoVariantCalling) Germline vcf file in order to generate haplotypes that incorporate germline variants",
+      type: "File",
+      category: "param_optional"
+    }
+    mt_gq_bins: {
+      help: "(MitoVariantCalling) GQ bins to use instead of a fixed resolution (overrides gq_resolution)",
+      type: "Array[Int]",
+      category: "param_optional"
+    }
+    mt_gq_resolution_override: {
+      help: "(MitoVariantCalling) Override for gq resolution (default: 5)",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_gvcf_disable_blocking_override: {
+      help: "(MitoVariantCalling) Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf....",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_h_indel_allele_frequency_ratio: {
+      help: "(MitoVariantCalling) Minimal ratio between the allele frequency in tumor and normal for h-indels for vcf filtering",
+      type: "Float",
+      category: "param_optional"
+    }
+    mt_h_indel_vaf_to_pass: {
+      help: "(MitoVariantCalling) Minimal variant allele frequency for h-indels to not filter out by allele frequency ratio",
+      type: "Float",
+      category: "param_optional"
+    }
+    mt_haplotype_alignment_reference_fasta: {
+      help: "(MitoVariantCalling) Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta)",
+      type: "File",
+      category: "ref_optional"
+    }
+    mt_haplotype_alignment_reference_fasta_index: {
+      help: "(MitoVariantCalling) Index (.fai) of haplotype_alignment_reference_fasta",
+      type: "File",
+      category: "ref_optional"
+    }
+    mt_haplotype_minimap_extra_args: {
+      help: "(MitoVariantCalling) Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring",
+      type: "String",
+      category: "param_optional"
+    }
+    mt_hard_qual_filter: {
+      help: "(MitoVariantCalling) Any variant with QUAL < hard_qual_filter will be discarded from the VCF file",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_hcr_gq_threshold_override: {
+      help: "(MitoVariantCalling) Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20)",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_include_reference_in_haplotypes: {
+      help: "(MitoVariantCalling) Include the reference sequence in the sampled haplotypes",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_input_flow_order: {
+      help: "(MitoVariantCalling) Flow order. If not provided, it will be extracted from the CRAM header",
+      type: "String",
+      category: "param_optional"
+    }
+    mt_intervals_string: {
+      help: "(MitoVariantCalling) Regions for variant calling, in the format chrom:start-end. Multiple regions are separated by semi-colon. Takes precedence over override_target_intervals.",
+      type: "String",
+      category: "param_optional"
+    }
+    mt_keep_duplicates: {
+      help: "(MitoVariantCalling) Keep duplicated reads in the images. Do not use in high depth samples (e.g. WES).",
+      type: "Boolean",
+      category: "param_advanced"
+    }
+    mt_log_make_examples_progress: {
+      help: "(MitoVariantCalling) Cause make_examples to output detailed progress information (for debugging)",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_make_examples_image_encoding: {
+      help: "(MitoVariantCalling) Pileup image encoding written by make_examples: compact (lossless, smaller and faster) or raw. Optional, default compact. call_variants reads both",
+      type: "String",
+      category: "param_advanced"
+    }
+    mt_make_gvcf: {
+      help: "(MitoVariantCalling) Whether to generate a gvcf. Default: False",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_max_reads_per_partition: {
+      help: "(MitoVariantCalling) Maximal number of reads that are stored in memory when analyzing an active region",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_min_base_quality: {
+      help: "(MitoVariantCalling) Minimal base quality for candidate generation",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_min_fraction_hmer_indels: {
+      help: "(MitoVariantCalling) Minimal fraction of reads, that support an h-mer indel, required to generate a candidate variant",
+      type: "Float",
+      category: "param_optional"
+    }
+    mt_min_fraction_non_hmer_indels: {
+      help: "(MitoVariantCalling) Minimal fraction of reads, that support a non-h-mer indel, required to generate a candidate variant",
+      type: "Float",
+      category: "param_optional"
+    }
+    mt_min_fraction_single_strand_non_snps: {
+      help: "(MitoVariantCalling) In active region detection, in case single_strand_filter is set to true, keep only non snps candidates that have at least min_fraction_single_strand_non_snps fraction",
+      type: "Float",
+      category: "param_advanced"
+    }
+    mt_min_fraction_snps: {
+      help: "(MitoVariantCalling) Minimal fraction of reads, that support a snp, required to generate a candidate variant",
+      type: "Float",
+      category: "param_optional"
+    }
+    mt_min_hmer_plus_one_candidate: {
+      help: "(MitoVariantCalling) Minimal hmer length, above which more 1-bp insertion candidates are generated, provided they also meet allele frequency conditions",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_min_mapping_quality: {
+      help: "(MitoVariantCalling) Minimum mapping quality for reads to appear in pileup images (input to CNN) and to be considered as supporting an alt-allele in candidate generation",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_min_read_count_hmer_indels: {
+      help: "(MitoVariantCalling) Minimal number of reads, that support an h-mer indel, required to generate a candidate variant",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_min_read_count_non_hmer_indels: {
+      help: "(MitoVariantCalling) Minimal number of reads, that support a non-h-mer indel, required to generate a candidate variant",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_min_read_count_snps: {
+      help: "(MitoVariantCalling) Minimal number of reads, that support a snp, required to generate a candidate variant",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_min_variant_quality_exome_hmer_indels: {
+      help: "(MitoVariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_min_variant_quality_hmer_indels: {
+      help: "(MitoVariantCalling) Minimal h-mer indel quality in order to be labeled as PASS",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_min_variant_quality_non_hmer_indels: {
+      help: "(MitoVariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_min_variant_quality_snps: {
+      help: "(MitoVariantCalling) Minimal snp variant quality in order to be labeled as PASS",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_model_onnx: {
+      help: "(MitoVariantCalling) ONNX model used to build the TensorRT engine. Required unless model_serialized is supplied (and, if ensemble_size >= 2, unless model_serialized_second_pass is). Ensemble mode is derived from it.",
+      type: "File",
+      category: "ref_optional"
+    }
+    mt_model_serialized: {
+      help: "(MitoVariantCalling) Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the...",
+      type: "File",
+      category: "ref_optional"
+    }
+    mt_model_serialized_second_pass: {
+      help: "(MitoVariantCalling) Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2.",
+      type: "File",
+      category: "ref_optional"
+    }
+    mt_normalize_strand_bias: {
+      help: "(MitoVariantCalling) Whether to normalize the strand bias in the images. This is useful for WES calling, where target enrichment may introduce strand bias between alleles.",
+      type: "Boolean",
+      category: "param_advanced"
+    }
+    mt_num_haplotypes: {
+      help: "(MitoVariantCalling) Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image.",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_num_shards: {
+      help: "(MitoVariantCalling) Maximal number of intervals the genome is broken into when parallelizing the make_examples step",
+      type: "Int",
+      category: "param_advanced"
+    }
+    mt_optimal_coverages: {
+      help: "(MitoVariantCalling) Each sample is downsampled to the \"optimal coverage\" (dictated by the coverage of the training set). Downsampling method is determined by cap_at_optimal_coverage.",
+      type: "Array[Int]",
+      category: "param_advanced"
+    }
+    mt_optimization_level: {
+      help: "(MitoVariantCalling) TensorRT builder optimization level (0-5) used by call_variants when building the engine. Defaults to 1 for germline and 5 for somatic runs.",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_output_call_variants_tfrecords: {
+      help: "(MitoVariantCalling) Output TFRecords produced by call_variants",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_output_realignment: {
+      help: "(MitoVariantCalling) Output haplotypes and re-aligned reads to a bam file. Default: false.",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_override_target_intervals: {
+      help: "(MitoVariantCalling) Override default genome-specific target intervals. If not provided, uses genome-specific default intervals.",
+      type: "File",
+      category: "param_optional"
+    }
+    mt_p_error: {
+      help: "(MitoVariantCalling) Basecalling error for reference confidence model in gvcf",
+      type: "Float",
+      category: "param_optional"
+    }
+    mt_pangenome_haplotypes: {
+      help: "(MitoVariantCalling) Optional pangenome haplotypes cram file",
+      type: "File",
+      category: "param_optional"
+    }
+    mt_pangenome_haplotypes_index: {
+      help: "(MitoVariantCalling) Optional pangenome haplotypes cram index file",
+      type: "File",
+      category: "param_optional"
+    }
+    mt_preemptible_tries: {
+      help: "(MitoVariantCalling) Number of preemptible tries",
+      type: "Int",
+      category: "param_advanced"
+    }
+    mt_prioritize_alt_supporting_reads: {
+      help: "(MitoVariantCalling) Generate an image with all available alt-supporting reads, and only then add non-supporting reads",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_prioritize_high_quality_reads: {
+      help: "(MitoVariantCalling) When min-mapq=0, add mapq=0 reads last, only filling remaining image capacity after high-mapq reads",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_recalibrate_vaf: {
+      help: "(MitoVariantCalling) Whether to recalculate the variant allele frequency on the PASS variants, improves over the naive VAF calculate of DeepVariant (somatic calling only)",
+      type: "Boolean",
+      category: "param_advanced"
+    }
+    mt_ref_dbsnp: {
+      help: "(MitoVariantCalling) DbSNP vcf for the annotation of known variants",
+      type: "File",
+      category: "ref_optional"
+    }
+    mt_ref_dbsnp_index: {
+      help: "(MitoVariantCalling) DbSNP vcf index",
+      type: "File",
+      category: "ref_optional"
+    }
+    mt_ref_gbz_for_haplotypes: {
+      help: "(MitoVariantCalling) Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
+      type: "File",
+      category: "ref_optional"
+    }
+    mt_ref_hapl: {
+      help: "(MitoVariantCalling) Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
+      type: "File",
+      category: "ref_optional"
+    }
+    mt_roh_af_default: {
+      help: "(MitoVariantCalling) Alternate allele frequency assumed for every marker by the ROH caller, in place of a population frequency table",
+      type: "Float",
+      category: "param_optional"
+    }
+    mt_roh_blacklist_override: {
+      help: "(MitoVariantCalling) BED of alignment-artefact regions to exclude from the reported runs of homozygosity, overriding the genome default (ENCODE blacklist v2)",
+      type: "File",
+      category: "ref_optional"
+    }
+    mt_run_haplotype_sampling: {
+      help: "(MitoVariantCalling) Whether to run haplotype sampling to create pangenome haplotypes. Default: false",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_run_roh: {
+      help: "(MitoVariantCalling) Whether to call runs of homozygosity (ROH). Enabled by default in the germline WGS use-cases, off otherwise. Requires a reference genome that has a roh_blacklist resource (the hg38 builds and b37) unless roh_blacklist_override is given",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_scatter_intervals_break: {
+      help: "(MitoVariantCalling) The length of the intervals for parallelization are multiples of scatter_intervals_break. This is also the maximal length of the intervals.",
+      type: "Int",
+      category: "param_optional"
+    }
+    mt_single_strand_filter: {
+      help: "(MitoVariantCalling) Whether to filter out non snp candidates that are on a single strand. Reduces the number of candidates and hence the cost. Most useful for somatic calling.",
+      type: "Boolean",
+      category: "param_advanced"
+    }
+    mt_strand_bias_normalization_thresholds: {
+      help: "(MitoVariantCalling) Thresholds for strand bias normalization. The first value is the lowest strand bias (further from 1:1) to normalize, the second value is the highest strand bias (closest to 1:1) to normalize",
+      type: "Array[Float]",
+      category: "param_advanced"
+    }
+    mt_strong_call_threshold: {
+      help: "(MitoVariantCalling) call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass...",
+      type: "Float",
+      category: "param_optional"
+    }
+    mt_trim_soft_clips: {
+      help: "(MitoVariantCalling) Trim soft-clipped bases from pileup images",
+      type: "Boolean",
+      category: "param_optional"
+    }
+    mt_ug_call_variants_extra_mem: {
+      help: "(MitoVariantCalling) Additional task memory in GB for call_variants",
+      type: "Int",
+      category: "param_advanced"
+    }
+    mt_ug_make_examples_cpus_override: {
+      help: "(MitoVariantCalling) CPU number override for make_examples step",
+      type: "Int",
+      category: "param_advanced"
+    }
+    mt_ug_make_examples_extra_args: {
+      help: "(MitoVariantCalling) Additional arguments for make-examples tool",
+      type: "String",
+      category: "param_optional"
+    }
+    mt_ug_make_examples_memory_override: {
+      help: "(MitoVariantCalling) Memory override for make_examples step",
+      type: "Float",
+      category: "param_advanced"
+    }
+    mt_ug_post_processing_extra_args: {
+      help: "(MitoVariantCalling) Additional arguments for post-processing",
       type: "String",
       category: "param_optional"
     }
@@ -877,7 +1427,7 @@ workflow GermlinePipeline {
       category: "input_optional"
     }
     cohort_reads_count_matrix_override: {
-      help: "cn.mops cohort reads count matrix (rds) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort",
+      help: "cn.mops cohort reads count matrix (parquet, ugbio_cnv build_cohort_counts) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort",
       type: "File",
       category: "input_optional"
     }
@@ -957,12 +1507,12 @@ workflow GermlinePipeline {
       category: "input_optional"
     }
     annotate_variants_cpu_override: {
-      help: "cpu override for annotate_variants task",
+      help: "CPUs (parallel annotation processes) of the SvAnnotate task. Default 8",
       type: "Int",
       category: "advanced"
     }
     annotate_variants_memory_override: {
-      help: "memory override for annotate_variants task",
+      help: "memory override (GB) of the SvAnnotate task. Default 2 x CPUs + 8",
       type: "Int",
       category: "advanced"
     }
@@ -977,7 +1527,7 @@ workflow GermlinePipeline {
       category: "advanced"
     }
     convert_vcf_format_memory_override: {
-      help: "memory override for convert_vcf_format task",
+      help: "memory override (GB) of the ConvertVcfFormat task. Default 6",
       type: "Int",
       category: "advanced"
     }
@@ -997,18 +1547,13 @@ workflow GermlinePipeline {
       category: "optional"
     }
     germline_link_variants_memory_override: {
-      help: "memory override for germline_link_variants task",
+      help: "memory override (GB) of the GermlineLinkVariants task. Default 6",
       type: "Int",
       category: "advanced"
     }
     giraffe_parameters: {
       help: "vg giraffe index files to improve haplotype interpretation using population graphs",
       type: "GiraffeParameters",
-      category: "optional"
-    }
-    gridss_metrics_interval: {
-      help: "Interval for collecting gridss metrics",
-      type: "String",
       category: "optional"
     }
     homopolymer_length: {
@@ -1137,7 +1682,7 @@ workflow GermlinePipeline {
       category: "input_optional"
     }
     sv_num_shards: {
-      help: "(SV) Relevant for scatter tasks, which are CreateAssembly and gridss.AnnotateVariants",
+      help: "(SV) Relevant for scatter tasks, which are CreateAssembly and MatchReadsToHaplotypes",
       type: "Int",
       category: "optional"
     }
@@ -1166,9 +1711,9 @@ workflow GermlinePipeline {
       type: "File",
       category: "optional"
     }
-    haploid: {
-      help: "Enable haploid mode: report single allele instead of diploid pairs. Use for X/Y chromosomes in males or haploid organisms.",
-      type: "Boolean",
+    karyotype: {
+      help: "Sample karyotype (XX, XY, X0, XXY, XYY, XXX, XXXY or UNDETERMINED). Only XY makes loci haploid: those on sex_chromosomes outside the genome's PAR regions. Overrides run_ploidy_estimation.",
+      type: "String",
       category: "input_optional"
     }
     max_repeat: {
@@ -1208,11 +1753,6 @@ workflow GermlinePipeline {
     }
     output_summary_csv: {
       help: "Whether to output summary per-locus CSV file. Set to false for large catalogs to reduce I/O.",
-      type: "Boolean",
-      category: "input_optional"
-    }
-    paired_end: {
-      help: "Enable paired-end mode: reconcile the two mates of each fragment into a single genotyping value (spanning mate wins; else longer estimate) and recover mate-anchored reads. Use for paired-end data. Default: off (single-end).",
       type: "Boolean",
       category: "input_optional"
     }
@@ -1511,6 +2051,101 @@ workflow GermlinePipeline {
       type: "File",
       category: "output"
     }
+    mt_nvidia_smi_log: {
+      help: "Nvidia System Management (nvidia-smi) log (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_vcf: {
+      help: "Called variants in vcf format (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_vcf_index: {
+      help: "vcf index (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_vcf_no_ref_calls: {
+      help: "Called variants without reference calls (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_vcf_no_ref_calls_index: {
+      help: "vcf without references calls index (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_roh_tsv: {
+      help: "Runs of homozygosity, as the regions tsv of bcftools roh (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_call_variants_output_tfrecords: {
+      help: "The tfrecords that call_variants outputs (only when run_mito_variant_calling)",
+      type: "Array[File]",
+      category: "output"
+    }
+    mt_gvcf: {
+      help: "Variant in each position (gvcf file) (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_gvcf_index: {
+      help: "gvcf index (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_output_gvcf_hcr: {
+      help: "HCR file - callability regions BED file defined from the gVCF (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_realigned_cram: {
+      help: "Realigned reads cram from make_examples (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_realigned_cram_index: {
+      help: "Realigned CRAM index (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_flow_order: {
+      help: "Flow order (only when run_mito_variant_calling)",
+      type: "String",
+      category: "output"
+    }
+    mt_qc_report_html: {
+      help: "QC report html (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_qc_report_h5: {
+      help: "QC stats in h5 file format (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_qc_metrics_h5: {
+      help: "QC stats in specific format for UGDV workflow (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
+    mt_num_candidates: {
+      help: "First-pass candidate count reported by call_variants (only when run_mito_variant_calling)",
+      type: "Array[File]",
+      category: "output"
+    }
+    mt_num_candidates_as_int: {
+      help: "First-pass candidate count reported by call_variants (as an integer) (only when run_mito_variant_calling)",
+      type: "Int",
+      category: "output"
+    }
+    mt_ploidy_report: {
+      help: "Human-readable genome ploidy report with sex karyotype, per-chromosome ploidy, and BAF summary when available (only when run_mito_variant_calling)",
+      type: "File",
+      category: "output"
+    }
     cnv_cnmops_cnv_calls_bed: {
       help: "CNMOPS CNV calls in bed format (only with run_cnmops) (only when run_cnv)",
       type: "File",
@@ -1666,6 +2301,11 @@ workflow GermlinePipeline {
       type: "File",
       category: "output"
     }
+    str_ploidy_report: {
+      help: "Ploidy report with the estimated karyotype (only when run_ploidy_estimation ran) (only when run_str)",
+      type: "File",
+      category: "output"
+    }
     hla_genotypes: {
       help: "HLA genotyping output file (only when run_hla)",
       type: "File",
@@ -1805,6 +2445,8 @@ workflow GermlinePipeline {
         base_file_name = base_file_name,
         reference_genome = reference_genome,
         monitoring_script_input = monitoring_script_input,
+        run_ploidy_estimation = run_ploidy_estimation,
+        sex_chromosomes = sex_chromosomes,
         cloud_provider_override = cloud_provider_override,
         no_address_override = no_address_override,
         make_gvcf = select_first([make_gvcf]),
@@ -1833,12 +2475,15 @@ workflow GermlinePipeline {
         p_error = p_error,
         gq_resolution_override = gq_resolution_override,
         gq_bins = gq_bins,
+        gvcf_disable_blocking_override = gvcf_disable_blocking_override,
+        hcr_gq_threshold_override = hcr_gq_threshold_override,
         optimal_coverages = dv_optimal_coverages,
         cap_at_optimal_coverage = cap_at_optimal_coverage,
         output_realignment = output_realignment,
         single_strand_filter = dv_single_strand_filter,
-        keep_duplicates = dv_keep_duplicates,
+        keep_duplicates = select_first([dv_keep_duplicates]),
         add_ins_size_channel = dv_add_ins_size_channel,
+        make_examples_image_encoding = make_examples_image_encoding,
         ug_make_examples_extra_args = dv_ug_make_examples_extra_args,
         log_make_examples_progress = log_make_examples_progress,
         normalize_strand_bias = select_first([normalize_strand_bias]),
@@ -1858,11 +2503,9 @@ workflow GermlinePipeline {
         background_cram_index_files = background_cram_index_files,
         model_onnx = dv_model_onnx,
         model_serialized = dv_model_serialized,
-        model_is_gpu_ensemble = model_is_gpu_ensemble,
+        model_serialized_second_pass = model_serialized_second_pass,
         optimization_level = optimization_level,
         output_call_variants_tfrecords = output_call_variants_tfrecords,
-        run_ploidy_estimation = run_ploidy_estimation,
-        sex_chromosomes = sex_chromosomes,
         strong_call_threshold = strong_call_threshold,
         ensemble_size = dv_ensemble_size,
         ensemble_reference_rows = ensemble_reference_rows,
@@ -1892,6 +2535,109 @@ workflow GermlinePipeline {
         call_variants_cpus = call_variants_cpus,
         call_variants_threads = call_variants_threads,
         call_variants_uncompr_buf_size_gb = call_variants_uncompr_buf_size_gb
+    }
+  }
+
+  if (run_mito_variant_calling) {
+    call EfficientDVSubWF.EfficientDV as MitoVariantCalling {
+      input:
+        cram_files = input_cram_bam_list,
+        cram_index_files = input_cram_bam_index_list,
+        is_somatic = false,
+        show_bg_fields = false,
+        run_ploidy_estimation = false,
+        base_file_name = base_file_name,
+        reference_genome = reference_genome,
+        monitoring_script_input = monitoring_script_input,
+        sex_chromosomes = sex_chromosomes,
+        cloud_provider_override = cloud_provider_override,
+        no_address_override = no_address_override,
+        make_gvcf = select_first([mt_make_gvcf]),
+        recalibrate_vaf = select_first([mt_recalibrate_vaf]),
+        run_haplotype_sampling = mt_run_haplotype_sampling,
+        num_shards = mt_num_shards,
+        scatter_intervals_break = mt_scatter_intervals_break,
+        override_target_intervals = mt_override_target_intervals,
+        intervals_string = mt_intervals_string,
+        min_fraction_hmer_indels = mt_min_fraction_hmer_indels,
+        min_fraction_non_hmer_indels = mt_min_fraction_non_hmer_indels,
+        min_fraction_snps = mt_min_fraction_snps,
+        min_fraction_single_strand_non_snps = mt_min_fraction_single_strand_non_snps,
+        min_read_count_snps = mt_min_read_count_snps,
+        min_read_count_hmer_indels = mt_min_read_count_hmer_indels,
+        min_read_count_non_hmer_indels = mt_min_read_count_non_hmer_indels,
+        min_base_quality = mt_min_base_quality,
+        min_mapping_quality = mt_min_mapping_quality,
+        min_hmer_plus_one_candidate = mt_min_hmer_plus_one_candidate,
+        max_reads_per_partition = mt_max_reads_per_partition,
+        dbg_min_base_quality = mt_dbg_min_base_quality,
+        prioritize_alt_supporting_reads = mt_prioritize_alt_supporting_reads,
+        active_areas_min_base_quality = mt_active_areas_min_base_quality,
+        prioritize_high_quality_reads = mt_prioritize_high_quality_reads,
+        trim_soft_clips = mt_trim_soft_clips,
+        p_error = mt_p_error,
+        gq_resolution_override = mt_gq_resolution_override,
+        gq_bins = mt_gq_bins,
+        gvcf_disable_blocking_override = mt_gvcf_disable_blocking_override,
+        hcr_gq_threshold_override = mt_hcr_gq_threshold_override,
+        optimal_coverages = mt_optimal_coverages,
+        cap_at_optimal_coverage = mt_cap_at_optimal_coverage,
+        output_realignment = mt_output_realignment,
+        single_strand_filter = mt_single_strand_filter,
+        keep_duplicates = select_first([mt_keep_duplicates]),
+        add_ins_size_channel = mt_add_ins_size_channel,
+        make_examples_image_encoding = mt_make_examples_image_encoding,
+        ug_make_examples_extra_args = mt_ug_make_examples_extra_args,
+        log_make_examples_progress = mt_log_make_examples_progress,
+        normalize_strand_bias = select_first([mt_normalize_strand_bias]),
+        strand_bias_normalization_thresholds = mt_strand_bias_normalization_thresholds,
+        germline_vcf = mt_germline_vcf,
+        pangenome_haplotypes = mt_pangenome_haplotypes,
+        pangenome_haplotypes_index = mt_pangenome_haplotypes_index,
+        haplotype_alignment_reference_fasta = mt_haplotype_alignment_reference_fasta,
+        haplotype_alignment_reference_fasta_index = mt_haplotype_alignment_reference_fasta_index,
+        haplotype_minimap_extra_args = mt_haplotype_minimap_extra_args,
+        ref_gbz_for_haplotypes = mt_ref_gbz_for_haplotypes,
+        ref_hapl = mt_ref_hapl,
+        num_haplotypes = mt_num_haplotypes,
+        include_reference_in_haplotypes = mt_include_reference_in_haplotypes,
+        diploid_sampling_in_haplotypes = mt_diploid_sampling_in_haplotypes,
+        background_cram_files = mt_background_cram_files,
+        background_cram_index_files = mt_background_cram_index_files,
+        model_onnx = mt_model_onnx,
+        model_serialized = mt_model_serialized,
+        model_serialized_second_pass = mt_model_serialized_second_pass,
+        optimization_level = mt_optimization_level,
+        output_call_variants_tfrecords = mt_output_call_variants_tfrecords,
+        strong_call_threshold = mt_strong_call_threshold,
+        ensemble_size = mt_ensemble_size,
+        ensemble_reference_rows = mt_ensemble_reference_rows,
+        min_variant_quality_hmer_indels = mt_min_variant_quality_hmer_indels,
+        min_variant_quality_non_hmer_indels = mt_min_variant_quality_non_hmer_indels,
+        min_variant_quality_snps = mt_min_variant_quality_snps,
+        min_variant_quality_exome_hmer_indels = mt_min_variant_quality_exome_hmer_indels,
+        hard_qual_filter = mt_hard_qual_filter,
+        allele_frequency_ratio = mt_allele_frequency_ratio,
+        h_indel_vaf_to_pass = mt_h_indel_vaf_to_pass,
+        h_indel_allele_frequency_ratio = mt_h_indel_allele_frequency_ratio,
+        ug_post_processing_extra_args = mt_ug_post_processing_extra_args,
+        run_roh = mt_run_roh,
+        roh_blacklist_override = mt_roh_blacklist_override,
+        roh_af_default = mt_roh_af_default,
+        dummy_input_for_call_caching = mt_dummy_input_for_call_caching,
+        input_flow_order = mt_input_flow_order,
+        annotation_intervals = mt_annotation_intervals,
+        ref_dbsnp = mt_ref_dbsnp,
+        ref_dbsnp_index = mt_ref_dbsnp_index,
+        ug_make_examples_memory_override = mt_ug_make_examples_memory_override,
+        ug_make_examples_cpus_override = mt_ug_make_examples_cpus_override,
+        preemptible_tries = mt_preemptible_tries,
+        ug_call_variants_extra_mem = mt_ug_call_variants_extra_mem,
+        call_variants_gpu_type_override = mt_call_variants_gpu_type_override,
+        call_variants_gpus = mt_call_variants_gpus,
+        call_variants_cpus = mt_call_variants_cpus,
+        call_variants_threads = mt_call_variants_threads,
+        call_variants_uncompr_buf_size_gb = mt_call_variants_uncompr_buf_size_gb
     }
   }
 
@@ -1966,7 +2712,6 @@ workflow GermlinePipeline {
         run_ua = select_first([run_ua]),
         run_giraffe = select_first([run_giraffe]),
         prefilter_query = prefilter_query,
-        gridss_metrics_interval = gridss_metrics_interval,
         pon_sgl_file = pon_sgl_file,
         pon_sv_file = pon_sv_file,
         repeat_mask_file = repeat_mask_file,
@@ -1998,6 +2743,9 @@ workflow GermlinePipeline {
         base_file_name = base_file_name,
         reference_genome = reference_genome,
         monitoring_script_input = monitoring_script_input,
+        run_ploidy_estimation = run_ploidy_estimation,
+        sex_chromosomes = sex_chromosomes,
+        is_paired_end = is_paired_end,
         variant_catalog = select_first([variant_catalog]),
         ref_padding = ref_padding,
         min_repeat = min_repeat,
@@ -2009,14 +2757,13 @@ workflow GermlinePipeline {
         memory_gb_override = memory_gb_override,
         output_detailed_csv = output_detailed_csv,
         output_summary_csv = output_summary_csv,
-        haploid = haploid,
-        paired_end = paired_end,
         pcr_artefact_test = pcr_artefact_test,
         pcr_artefact_rate = pcr_artefact_rate,
         pcr_artefact_pvalue = pcr_artefact_pvalue,
         report_micro_alleles = report_micro_alleles,
         micro_allele_consensus_ratio = micro_allele_consensus_ratio,
         micro_allele_min_reads = micro_allele_min_reads,
+        karyotype = karyotype,
         preemptible_tries = str_preemptible_tries,
         no_address = str_no_address
     }
@@ -2109,14 +2856,33 @@ workflow GermlinePipeline {
     Array[File]? dv_num_candidates = VariantCalling.num_candidates
     Int? dv_num_candidates_as_int = VariantCalling.num_candidates_as_int
     File? dv_ploidy_report = VariantCalling.ploidy_report
+    File? mt_nvidia_smi_log = MitoVariantCalling.nvidia_smi_log
+    File? mt_vcf = MitoVariantCalling.output_vcf
+    File? mt_vcf_index = MitoVariantCalling.output_vcf_index
+    File? mt_vcf_no_ref_calls = MitoVariantCalling.vcf_no_ref_calls
+    File? mt_vcf_no_ref_calls_index = MitoVariantCalling.vcf_no_ref_calls_index
+    File? mt_roh_tsv = MitoVariantCalling.roh_tsv
+    Array[File]? mt_call_variants_output_tfrecords = MitoVariantCalling.call_variants_output_tfrecords
+    File? mt_gvcf = MitoVariantCalling.output_gvcf
+    File? mt_gvcf_index = MitoVariantCalling.output_gvcf_index
+    File? mt_output_gvcf_hcr = MitoVariantCalling.output_gvcf_hcr
+    File? mt_realigned_cram = MitoVariantCalling.realigned_cram
+    File? mt_realigned_cram_index = MitoVariantCalling.realigned_cram_index
+    String? mt_flow_order = MitoVariantCalling.flow_order
+    File? mt_qc_report_html = MitoVariantCalling.report_html
+    File? mt_qc_report_h5 = MitoVariantCalling.qc_h5
+    File? mt_qc_metrics_h5 = MitoVariantCalling.qc_metrics_h5
+    Array[File]? mt_num_candidates = MitoVariantCalling.num_candidates
+    Int? mt_num_candidates_as_int = MitoVariantCalling.num_candidates_as_int
+    File? mt_ploidy_report = MitoVariantCalling.ploidy_report
     File? cnv_cnmops_cnv_calls_bed = CNV.cnmops_cnv_calls_bed
     File? cnv_cnmops_vcf = CNV.cnmops_cnv_calls_vcf
     File? cnv_cnmops_cnv_calls_vcf_index = CNV.cnmops_cnv_calls_vcf_index
     File? cnv_depth_cnv_calls_vcf = CNV.depth_cnv_calls_vcf
     File? cnv_depth_cnv_calls_vcf_index = CNV.depth_cnv_calls_vcf_index
     File? cnv_bed = CNV.combined_cnv_calls_bed
-    File? cnv_vcf = CNV.combined_cnv_calls_bed_vcf
-    File? cnv_vcf_index = CNV.combined_cnv_calls_bed_vcf_index
+    File? cnv_vcf = CNV.combined_cnv_calls_vcf
+    File? cnv_vcf_index = CNV.combined_cnv_calls_vcf_index
     File? cnv_split_read_evidence = CNV.split_read_evidence
     File? cnv_split_read_evidence_index = CNV.split_read_evidence_index
     File? cnv_depth_coverage = CNV.depth_coverage
@@ -2140,6 +2906,7 @@ workflow GermlinePipeline {
     File? str_bed = STR.genotypes_bed
     File? str_vcf = STR.genotypes_vcf
     File? str_vcf_index = STR.genotypes_vcf_index
+    File? str_ploidy_report = STR.ploidy_report
     File? hla_genotypes = HLA.output_hla
     File? kir_genotypes = HLA.output_kir
     Array[File]? pgx_allele_fraction_profiles = PGx.allele_fraction_profiles

@@ -48,7 +48,7 @@ s3://ultimagen-workflow-resources-us-east-1/hg38/v0/Homo_sapiens_assembly38.fast
 s3://ultimagen-workflow-resources-us-east-1/hg38/v0/Homo_sapiens_assembly38.dict
 
 s3://ultimagen-workflow-resources-us-east-1/hg38/wgs_calling_regions.without_encode_blacklist.hg38.interval_list
-s3://ultimagen-workflow-resources-us-east-1/hg38/tandem_repeats.hg38.bed
+s3://ultimagen-workflow-resources-us-east-1/hg38/tandem_repeats.hg38.fai_sorted.bed
 s3://ultimagen-workflow-resources-us-east-1/hg38/Homo_sapiens_assembly38.dbsnp138.bcf
 s3://ultimagen-workflow-resources-us-east-1/hg38/somatic/af-only-gnomad.hg38.bcf
 s3://ultimagen-workflow-resources-us-east-1/hg38/UG-High-Confidence-Regions/v3.1/ug_hcr.bed.gz

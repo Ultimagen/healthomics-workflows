@@ -8,10 +8,12 @@
     ],
     "EfficientDV.num_shards": 100,
     "EfficientDV.make_gvcf": false,
+    "EfficientDV.gvcf_disable_blocking_override": false,
     "EfficientDV.recalibrate_vaf": true,
     "EfficientDV.is_somatic": true,
     "EfficientDV.run_roh": false,
     "EfficientDV.single_strand_filter": true,
+    "EfficientDV.make_examples_image_encoding": "compact",
     "EfficientDV.min_fraction_single_strand_non_snps": 0.15,
     "EfficientDV.reference_genome": "hg38_nist_v3_with_decoy",
     "EfficientDV.preemptible_tries": 2,
@@ -26,6 +28,7 @@
         "Y"
     ],
     "EfficientDV.run_ploidy_estimation": false,
+    "EfficientDV.keep_duplicates": false,
     "EfficientDV.background_cram_files": [
         "<normal_cram_file>.cram"
     ],
@@ -33,8 +36,7 @@
         "<normal_cram_file>.cram.crai"
     ],
     "EfficientDV.ug_make_examples_extra_args": "--channels hmer_deletion_quality,hmer_insertion_quality,non_hmer_insertion_quality,soft_clips",
-    "EfficientDV.model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/somatic/wgs/fresh-frozen/matched_normal/v1.7/ultimagen-somatic-ugsb5-fresh-frozen-wgs-model-v1.7.onnx",
-    "EfficientDV.keep_duplicates": true,
+    "EfficientDV.model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/somatic/wgs/fresh-frozen/matched_normal/v1.9/ultimagen-somatic-ugsb5-fresh-frozen-wgs-model-v1.9.onnx",
     "EfficientDV.add_ins_size_channel": true,
     "EfficientDV.min_fraction_hmer_indels": 0.03,
     "EfficientDV.min_fraction_non_hmer_indels": 0.03,
@@ -46,8 +48,8 @@
     "EfficientDV.allele_frequency_ratio": 10,
     "EfficientDV.override_target_intervals": "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/wgs_calling_regions.hg38_no_cytoBandIdeo_acen.interval_list",
     "EfficientDV.optimal_coverages": [
-        150,
-        150
+        100,
+        100
     ],
     "EfficientDV.ug_make_examples_memory_override": 4,
     "EfficientDV.call_variants_uncompr_buf_size_gb": 2,

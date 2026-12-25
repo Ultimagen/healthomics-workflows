@@ -34,7 +34,15 @@ task Trimmer {
     String trimmer_extra_args = if defined(parameters.extra_args) then " ~{parameters.extra_args}" else ""
     Array[File] pattern_files = select_first([parameters.pattern_files, []])
     Array[File] additional_format_files = select_first([parameters.additional_format_files, []])
+    Array[File] profile_files = select_first([parameters.profile_files, []])
+    Array[String] profile_variables = select_first([parameters.profile_variables, []])
     String formats_base_path = "trimmer/formats"
+    String profiles_base_path = "trimmer/profiles"
+    # "<label>" applies to every read group (--profile default,<label>); "<read group>,<label>" is passed as is
+    String profile_value = select_first([parameters.profile, ""])
+    String profile_arg = if sub(profile_value, ",", "") == profile_value then "default,~{profile_value}" else profile_value
+    String trimmer_profile_flag = if defined(parameters.profile) then "--profile \"~{profile_arg}\"" else ""
+    String trimmer_profile_directory = if length(profile_files) > 0 then "--directory=~{profiles_base_path}" else ""
     String trimmer_prefix_sep = if defined(parameters.filename_prefix_sep) then "~{parameters.filename_prefix_sep}" else "_"
 
     String output_file_name_prefix = if defined(parameters.output_demux_format) then "~{base_file_name}~{trimmer_prefix_sep}~{parameters.output_demux_format}" else base_file_name
@@ -44,11 +52,16 @@ task Trimmer {
     String output_trimmed_failed_file_name = if defined(parameters.output_failed_file_name_suffix) then "~{base_file_name}~{trimmer_prefix_sep}~{parameters.output_failed_file_name_suffix}" else "PLACEHOLDER_THAT_SHOULD_NOT_EXIST"
     String failure_file_args = if defined(parameters.output_failed_file_name_suffix) then "--failure-file=~{output_trimmed_failed_file_name}" else ""
     String output_fc_file_name = "~{output_file_name_prefix}.failure_codes.csv"
-    String failure_codes_args = if trimmer_mode == "--discard" then "--failure-code-file ~{output_fc_file_name}" else "--failure-code-tag fc --failure-code-file ~{output_fc_file_name}"  # --discard and error codes don't mix
+    # --discard and error codes don't mix.
+    # Profiles set the failure-code tag themselves: passing it on the command line creates a global failure action that every profile (including goto failures) inherits.
+    String failure_codes_args = if trimmer_mode == "--discard" || defined(parameters.profile) then "--failure-code-file ~{output_fc_file_name}" else "--failure-code-tag fc --failure-code-file ~{output_fc_file_name}"
     String failure_read_group_args = if defined(parameters.failure_read_group) then "--failure-field rg:Z:~{parameters.failure_read_group}" else ""
     String minor_read_group_args = if defined(parameters.minor_read_group) then "--output-field rg:Z:~{parameters.minor_read_group}" else ""
     File? cram_reference = parameters.cram_reference
     File? ini_file = parameters.ini_file
+    # With no format selected, trimmer >= 2.5 uses the format if the loaded descriptions hold exactly one;
+    # otherwise it falls back to a do-nothing format and leaves the reads untrimmed (2.3.x failed). See the check in the command.
+    Boolean no_format_selected = !defined(parameters.format) && !defined(parameters.profile) && !defined(ini_file) && sub(trimmer_extra_args, "--format|--profile", "") == trimmer_extra_args
 
     Boolean run_id_for_ri_tag = select_first([parameters.add_run_id_as_ri_tag, false])
 
@@ -71,7 +84,43 @@ task Trimmer {
         for additional_format_file in ~{sep=" " additional_format_files}; do
             cp "$additional_format_file" "~{formats_base_path}"
         done
+        # Profile files go to their own directory so they are not mixed with the format files
+        if [ ~{length(profile_files)} -gt 0 ]; then
+            mkdir -p ~{profiles_base_path}
+            for profile_file in ~{sep=" " profile_files}; do
+                cp "$profile_file" ~{profiles_base_path}
+            done
+        fi
+
+        # No format named: allow it only when trimmer would pick a lone format, i.e. the description files in the
+        # --directory paths (*.json and *.json.enc, as trimmer loads them) hold exactly one format.
+        # Encrypted descriptions can't be counted here, so they always need the format to be named.
+        if ~{true="true" false="false" no_format_selected}; then
+            description_dirs="~{formats_base_path}"
+            if [ -d "~{profiles_base_path}" ]; then description_dirs="$description_dirs ~{profiles_base_path}"; fi
+            n_formats=$(python3 -c 'import glob, json, sys
+n = 0
+for d in sys.argv[1:]:
+    for f in glob.glob(d + "/*.json"):
+        try:
+            formats = json.load(open(f)).get("formats", [])
+        except (ValueError, AttributeError):
+            continue
+        n += len(formats) if isinstance(formats, list) else 0
+print(n)' $description_dirs)
+            n_encrypted=$(find $description_dirs -maxdepth 1 -name '*.json.enc' | wc -l)
+            if [ "$n_encrypted" -gt 0 ] || [ "$n_formats" -ne 1 ]; then
+                echo "ERROR: no trimmer format specified, and the description files hold $n_formats formats plus $n_encrypted encrypted file(s); trimmer would leave the reads untrimmed. Set trimmer_parameters.format, trimmer_parameters.profile, an ini_file or --format/--profile in extra_args" >&2
+                exit 1
+            fi
+        fi
         
+
+        # --variable name=value for each profile variable (built in bash: Cromwell cannot interpolate prefix() of an empty array)
+        profile_variable_args=()
+        for profile_variable in ~{sep=" " profile_variables}; do
+            profile_variable_args+=(--variable "$profile_variable")
+        done
 
         # update the command according to the input file type (bam/cram)
         filename="~{input_cram_bam_list[0]}"
@@ -106,6 +155,7 @@ task Trimmer {
             ~{trimmer_format_flag} \
             --statistics=~{trimmer_stats_file} \
             --directory=~{formats_base_path} \
+            ~{trimmer_profile_directory} \
             --skip-unused-pattern-lists=true \
             ~{trimmer_mode} \
             ~{minor_read_group_args} \
@@ -120,6 +170,8 @@ task Trimmer {
             --trim-field DS \
             ${add_ri_tag_param} \
             ~{trimmer_extra_args} \
+            "${profile_variable_args[@]}" \
+            ~{trimmer_profile_flag} \
             ~{if defined(ini_file) then "--parameters=" + ini_file else ""} \
             ~{failure_read_group_args} \
             ~{failure_codes_args}
@@ -135,6 +187,7 @@ task Trimmer {
             ~{trimmer_format_flag} \
             --statistics=~{trimmer_stats_file} \
             --directory=~{formats_base_path} \
+            ~{trimmer_profile_directory} \
             --skip-unused-pattern-lists=true \
             ~{trimmer_mode} \
             ~{minor_read_group_args} \
@@ -149,6 +202,8 @@ task Trimmer {
             --trim-field DS \
             ${add_ri_tag_param} \
             ~{trimmer_extra_args} \
+            "${profile_variable_args[@]}" \
+            ~{trimmer_profile_flag} \
             ~{if defined(ini_file) then "--parameters=" + ini_file else ""} \
             ~{failure_read_group_args} \
             ~{failure_codes_args}

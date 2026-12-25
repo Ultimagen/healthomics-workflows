@@ -8,10 +8,12 @@
     ],
     "EfficientDV.num_shards": 50,
     "EfficientDV.make_gvcf": false,
+    "EfficientDV.gvcf_disable_blocking_override": false,
     "EfficientDV.recalibrate_vaf": true,
     "EfficientDV.is_somatic": true,
     "EfficientDV.run_roh": false,
     "EfficientDV.single_strand_filter": true,
+    "EfficientDV.make_examples_image_encoding": "compact",
     "EfficientDV.min_fraction_single_strand_non_snps": 0.15,
     "EfficientDV.reference_genome": "hg38",
     "EfficientDV.preemptible_tries": 2,
@@ -26,6 +28,7 @@
         "Y"
     ],
     "EfficientDV.run_ploidy_estimation": false,
+    "EfficientDV.keep_duplicates": false,
     "EfficientDV.background_cram_files": [
         "<normal_cram_file>.cram"
     ],
@@ -33,7 +36,6 @@
         "<normal_cram_file>.cram.crai"
     ],
     "EfficientDV.model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/somatic/wgs/ffpe/v1.8/deepvariant-ultima-somatic-wgs-ffpe-model-v1.8.onnx",
-    "EfficientDV.keep_duplicates": false,
     "EfficientDV.add_ins_size_channel": true,
     "EfficientDV.ug_make_examples_extra_args": "--channels hmer_deletion_quality,hmer_insertion_quality,non_hmer_insertion_quality --interval-max-nreads=500000",
     "EfficientDV.min_fraction_hmer_indels": 0.03,

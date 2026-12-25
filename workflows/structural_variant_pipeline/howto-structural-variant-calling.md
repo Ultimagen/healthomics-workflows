@@ -5,7 +5,7 @@ SV calling pipeline detects SVs using an in-house assembly tool, GRIDSS tool for
 
 ## Workflow Overview
 
-The pipeline takes as input aligned BAM/CRAM files and outputs a filtered VCF containing annotated SV calls. The steps of the pipeline are as follows: assembly, realignment with Ultima Aligner, Choosing the best alignment out of the original local alignment or the ultima alignment, GRIDSS identification of SVs, GRIDSS annotation and SV filtering using GRIPSS for somatic runs and GermlineLinkVariants which links GRIDSS breakends to create an SV for germline runs. 
+The pipeline takes as input aligned BAM/CRAM files and outputs a filtered VCF containing annotated SV calls. The steps of the pipeline are as follows: assembly, realignment with Ultima Aligner, Choosing the best alignment out of the original local alignment or the ultima alignment, GRIDSS identification of SVs, annotation of the SVs with ugbio_sv `sv_annotate` (support from the assemblies), SV filtering using GRIPSS for somatic runs and `sv_link`, which links breakends to create an SV, for germline runs, and conversion of the output with `sv_convert`. The ugbio_sv tools (`sv_check_read_quality`, `sv_annotate`, `sv_link`, `sv_convert`) run on the ugbio_sv docker. 
 
 The pipeline is limited to data with a chimeric read rate (Picard `PCT_CHIMERAS`) below 5% for single-end data and below 10% for paired-end data (for paired-end data this rate also includes improperly paired reads).
 
@@ -69,7 +69,7 @@ picard \
 
 Assembly docker:
 ```
-ultimagenomics/make_examples:3.6.2
+ultimagenomics/make_examples:3.7.0
 ```
 
 Generate interval bed : 
@@ -422,88 +422,58 @@ bcftools index ~{output_basename}.vcf.gz
 
 ```
 
-#### GRIDSS AnnotateVariants
+#### Read quality check
 
-Prefilter Candidates - Removal of variants with QUAL below 120 : 
+Run on the ugbio_sv docker, for each input CRAM (here the tumor; the same for `input_germline.cram`). It writes the
+chimeric read rate (`pct_chimeras`) to the JSON and fails when it is above `--max_chimeric_rate` (0.10 for
+paired-end, 0.05 for single-end):
 
 ```
-# Prefilter VCF  
+sv_check_read_quality \
+    --input input_tumor.cram \
+    --reference Homo_sapiens_assembly38.fasta \
+    --processes 8 \
+    --output input_tumor.read_quality.json \
+    --max_chimeric_rate 0.05
+```
 
+#### Annotation
+
+Prefilter Candidates - Removal of variants with QUAL below 120 :
+
+```
 bcftools view -Oz -i "QUAL>120" ~{output_basename}.vcf.gz -o ~{output_basename.filtered}.vcf.gz
-
 bcftools index -t ~{output_basename.filtered}.vcf.gz
-
-bcftools view -R interval.bed ~{output_basename.filtered}.vcf.gz -o output_region.vcf 
-input_vcf=output_region.vcf
 ```
 
-Use the same gridss.config file for this step
-
-T/N  AnnotateVariants 
-
-Note that this step is run in a scatter mode using the intervals generated in the IntervalListTools task above
+T/N annotation (tumor first), on the ugbio_sv docker:
 
 ```
-samtools view -b -L interval.bed input_tumor.cram -o input_partial_tumor.bam
-samtools index input_partial_tumor.cram
-samtools view -b -L interval.bed input_germline.cram -o input_partial_germline.bam
-samtools index input_partial_germline.cram
-samtools view -b -L interval.bed ~{output_basename_assembly}_ua_realigned.bam -o ~{output_basename_assembly}_partial_ua_realigned.bam
-samtools index ~{output_basename_assembly}_partial_ua_realigned.bam
+sv_annotate \
+    --input_vcf ~{output_basename.filtered}.vcf.gz \
+    --assembly assembly.support.bam \
+    --input input_tumor.cram \
+    --input input_germline.cram \
+    --reference Homo_sapiens_assembly38.fasta \
+    --blacklist ENCFF356LFX.bed \
+    --processes 8 \
+    --output_vcf ~{output_basename}.ann.vcf.gz
 ```
 
+Tumor only annotation: the same command with only the tumor `--input`.
 
-```
-java -Xmx10g -cp /opt/gridss/gridss--gridss-jar-with-dependencies.jar gridss.AnnotateVariants \ 
-    INPUT_VCF=output_region.vcf \
-    R=Homo_sapiens_assembly38.fasta \
-    I=input_partial_tumor.bam \
-    I=input_partial_germline.bam \
-    BLACKLIST=ENCFF356LFX.bed \
-    ASSEMBLY=assembly.support.bam \
-    C=gridss.config \
-    OUTPUT_VCF=~{output_basename}.ann.vcf
-```
-Tumor only  AnnotateVariants:
+Germline annotation: the same command with only the germline `--input`.
 
-```
-
-java -Xmx10g -cp /opt/gridss/gridss--gridss-jar-with-dependencies.jar gridss.AnnotateVariants \ 
-    INPUT_VCF=output_region.vcf \
-    R=Homo_sapiens_assembly38.fasta \
-    I=input_partial_tumor.bam \
-    BLACKLIST=ENCFF356LFX.bed \
-    ASSEMBLY=assembly.support.bam \
-    C=gridss.config \
-    OUTPUT_VCF=~{output_basename}.ann.vcf
-```
-
-
-Germline AnnotateVariants: 
-
-```
-java -Xmx10g -cp /opt/gridss/gridss--gridss-jar-with-dependencies.jar gridss.AnnotateVariants \ 
-    INPUT_VCF=output_basename.vcf \
-    R=Homo_sapiens_assembly38.fasta \
-    I=input_partial_germline.bam \
-    BLACKLIST=ENCFF356LFX.bed \
-    ASSEMBLY=assembly.support.bam \
-    C=gridss.config \
-    OUTPUT_VCF=output_basename.ann.vcf
-
-bcftools view output_basename.ann.vcf -oZ output_basename.ann.vcf.gz
-bcftools index -t output_basename.ann.vcf.gz
-```
 #### Germline filtering:
 
-For germline mode, run GermlineLinkVariants (on the GRIDSS docker) using :
+For germline mode, link the breakends (on the ugbio_sv docker) using:
 
 ```
-Rscript /opt/gridss/link_breakpoints.R \
-    --input  output_basename.ann.vcf.gz \
-    --fulloutput output_basename_linked.vcf \
+sv_link \
+    --input output_basename.ann.vcf.gz \
+    --fulloutput output_basename_linked.vcf.gz \
     --ref Homo_sapiens_assembly38.fasta \
-    --scriptdir /opt/gridss/
+    --min_qual 300
 ```
 #### GRIPSS filtering for somatic runs:
 
@@ -513,7 +483,7 @@ Download directory with necessary reference files with :
 aws s3 cp --recursive s3://ultimagen-workflow-resources-us-east-1/sv/gripss/ .
 ```
 
-GRIPSS docker: (run on a merge of the vcfs produced in scatter by AnnotateVariants above)
+GRIPSS docker: (run on the annotated VCF produced above)
 ```
 ultimagenomics/gripss:2.4.2
 ```
@@ -557,11 +527,10 @@ java -jar gripss.jar \
 
 This step converts GRIDSS-like VCF (each SV represented by the two breakpoint records) to MANTA-like VCF (each SV represented by a single interval record)
 
-Run on the GRIDSS docker using :
+Run on the ugbio_sv docker using (for somatic runs, use the GRIPSS output as input):
 ```
-Rscript /opt/gridss/convert_vcf_format.R \
-    --input_vcf output_basename_linked.vcf.bgz \
-    --output_vcf output_basename_linked_converted.vcf \
-    --reference Homo_sapiens_assembly38.fasta \
-    --n_jobs 8
+sv_convert \
+    --input_vcf output_basename_linked.vcf.gz \
+    --output_vcf output_basename_linked_converted.vcf.gz \
+    --reference Homo_sapiens_assembly38.fasta
 ```

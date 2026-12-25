@@ -8,10 +8,12 @@
     ],
     "EfficientDV.num_shards": 50,
     "EfficientDV.make_gvcf": true,
+    "EfficientDV.gvcf_disable_blocking_override": false,
     "EfficientDV.recalibrate_vaf": false,
     "EfficientDV.is_somatic": false,
     "EfficientDV.run_roh": true,
     "EfficientDV.single_strand_filter": false,
+    "EfficientDV.make_examples_image_encoding": "compact",
     "EfficientDV.min_fraction_single_strand_non_snps": 0.15,
     "EfficientDV.reference_genome": "hg38",
     "EfficientDV.preemptible_tries": 2,
@@ -26,6 +28,7 @@
         "Y"
     ],
     "EfficientDV.run_ploidy_estimation": true,
+    "EfficientDV.keep_duplicates": false,
     "EfficientDV.run_haplotype_sampling": true,
     "EfficientDV.min_mapping_quality": 1,
     "EfficientDV.model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/v2.1/ultimagen-germline-wgs-solaris2-pan-hprc-v1.0-regnet-v2.1.onnx",
@@ -36,7 +39,6 @@
     "EfficientDV.optimal_coverages": [
         70
     ],
-    "EfficientDV.keep_duplicates": true,
     "EfficientDV.add_ins_size_channel": true,
     "EfficientDV.ref_hapl": "s3://ultimagen-workflow-resources-us-east-1/hg38/hprc-pangenomes/hprc-v1.1-mc-grch38.hapl",
     "EfficientDV.ref_gbz_for_haplotypes": "s3://ultimagen-workflow-resources-us-east-1/hg38/hprc-pangenomes/hprc-v1.1-mc-grch38.gbz",

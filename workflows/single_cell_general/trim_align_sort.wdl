@@ -16,6 +16,7 @@ version 1.0
 # DESCRIPTION
 #   This workflow allows to perform trimming, alignemnt and sorting to mark duplicates, togheter or as seperate steps.
 # CHANGELOG
+# 1.10.4 Trimmer profiles (trimmer_parameters.profile, profile_files); trimmer 2.5.9
 # 1.10.3 Works now when the input is realigned to a different reference genome
 # 1.9.2 Added STAR use-case and migrated to omics
 # 1.9.0 Aggregates sorter metrics in QC report
@@ -36,7 +37,7 @@ import "tasks/qc_tasks.wdl" as QCTasks
 
 workflow TrimAlignSort {
     input {
-        String pipeline_version = "1.38.1" # !UnusedDeclaration
+        String pipeline_version = "1.39.0" # !UnusedDeclaration
         Array[File] input_cram_bam_list
         Array[File]? ref_fastas_cram
         String base_file_name
@@ -87,7 +88,8 @@ workflow TrimAlignSort {
 
         ## Trimmer checks
         #@wv 'trim' in steps and steps['trim'] -> defined(trimmer_parameters)
-        #@wv defined(trimmer_parameters) and not 'formats_description' in trimmer_parameters -> 'format' in trimmer_parameters
+        #@wv defined(trimmer_parameters) and not 'formats_description' in trimmer_parameters and not 'profile' in trimmer_parameters -> 'format' in trimmer_parameters
+        #@wv defined(trimmer_parameters) and 'profile' in trimmer_parameters -> not('failure_read_group' in trimmer_parameters) and not('format' in trimmer_parameters)
         ##@wv 'formats_description' in trimmer_parameters -> not('local_formats_description' in trimmer_parameters)
         ##@wv 'local_formats_description' in trimmer_parameters -> not('formats_description' in trimmer_parameters)
         #@wv defined(trimmer_parameters) and ('failure_read_group_args' in trimmer_parameters) -> not('output_trimmed_failed_file_name' in trimmer_parameters)

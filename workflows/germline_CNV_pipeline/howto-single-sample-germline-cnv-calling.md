@@ -13,7 +13,7 @@ Outputs:
 - depth_cnv_calls_vcf : depth cnv calls in vcf format
 - depth_coverage : read depth of the sample in 100 bp windows
 - combined_cnv_calls_bed : combined cnv calls in bed format
-- combined_cnv_calls_bed_vcf : combined cnv calls in vcf format
+- combined_cnv_calls_vcf : combined cnv calls in vcf format
 
 ## Workflow Overview
 The pipeline takes a single sample aligned file (bam/cram). No cohort is needed: the sample's read depth is normalized
@@ -50,7 +50,7 @@ For b37 (GRCh37 coordinates):
 
 Only for the optional cn.mops (`run_cnmops`): the cohort reads count matrix for the default `hg38` genome is:
 
-    s3://ultimagen-workflow-resources-us-east-1/hg38/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.hg38.ReadsCount.rds
+    s3://ultimagen-workflow-resources-us-east-1/hg38/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.hg38.ReadsCount.parquet
 
 The ploidy files are genome independent - the same files are used for every reference genome,
 since all cohorts were built with the same sample order:
@@ -60,7 +60,7 @@ since all cohorts were built with the same sample order:
 	
 ML filtering model can be found here (single-end and paired-end data: decision threshold 28): 
     
-    s3://ultimagen-workflow-resources-us-east-1/filtering_models/cnv_filtering_model_v2.0.0.pkl
+    s3://ultimagen-workflow-resources-us-east-1/filtering_models/cnv_filtering_model_v2.1.0.pkl
 
 ## Generating Germline CNV calls for a single sample
 
@@ -72,11 +72,11 @@ Finally, we apply an ML model to filter candidates according to the length, copy
 * for running the depth caller, the optional cn.mops, and post processing use ugbio_cnv docker: <br>
 	Pull **ugbio_cnv** docker image :
 	```
-	docker pull ultimagenomics/ugbio_cnv:1.36.1
+	docker pull ultimagenomics/ugbio_cnv:1.37.0
 	```
 	Run docker in interactive mode:
 	```
-	docker run -it -v /data:/data ultimagenomics/ugbio_cnv:1.36.1 /bin/bash
+	docker run -it -v /data:/data ultimagenomics/ugbio_cnv:1.37.0 /bin/bash
 	```
 * for the read depth use mosdepth docker:
 	```
@@ -87,11 +87,11 @@ for latest docker version please see : (https://github.com/Ultimagen/healthomics
 
 * For running ML-based filtering - use **ugbio_filtering** docker image.
 	```
-	docker pull ultimagenomics/ugbio_filtering:1.36.0
+	docker pull ultimagenomics/ugbio_filtering:1.37.0
 	```
 	Run docker in interactive mode:
 	```
-	docker run -it -v /data:/data ultimagenomics/ugbio_filtering:1.36.0 /bin/bash
+	docker run -it -v /data:/data ultimagenomics/ugbio_filtering:1.37.0 /bin/bash
 	```	
 
 
@@ -164,16 +164,16 @@ pair_cnv_candidates \
 
 ### Optional: cn.mops candidates
 
-cn.mops (cohort reads-count model, R scripts in the ugbio_cnv image under `/home/ugbio/src/cnv/cnmops`) finds
+cn.mops (cohort reads-count model, reimplemented in python: `ugbio_cnv call_cohort_cnvs`) finds
 losses in low-mappability / segmental-duplication sequence where the sample's own read depth shows none. In the
 pipeline it runs with `run_cnmops: true` (default false), the genome's cohort (`cnv_normalization_cohort`) and the
-ploidy file of the cohort plus this sample (`ploidy_file`, plus_male / plus_female). cn.mops reads the
-sample's coverage bedGraph, computed from the CRAM: per-base depth of the reads with MAPQ >= 1 (mosdepth default read
-filters), without the zero-coverage intervals, as the coverage bedGraph of the sequencing data:
+ploidy file of the cohort plus this sample (`ploidy_file`, plus_male / plus_female; required with `run_cnmops`).
+cn.mops reads the sample's coverage computed from the CRAM: per-base depth of the
+reads with MAPQ >= 1 (mosdepth default read filters; its zero-coverage records are skipped when it is read, as the
+coverage bedGraph of the sequencing data has none):
 
 ```bash
-mosdepth -t 4 --mapq 1 -f Homo_sapiens_assembly38.fasta cnmops {sample_name}.cram
-zcat cnmops.per-base.bed.gz | awk '$4 > 0' | bgzip > {sample_name}.cnmops.bedGraph.gz
+mosdepth -t 4 --mapq 1 -f Homo_sapiens_assembly38.fasta {sample_name} {sample_name}.cram   # {sample_name}.per-base.bed.gz
 ```
 
 `cohort_reads_count_matrix_override` replaces the genome's cohort
@@ -253,12 +253,13 @@ The following annotations list should be provided for the current model:
         "DEL_READS_MEDIAN_INSERT_SIZE",
         "DUP_READS_MEDIAN_INSERT_SIZE",
         "DEL_PAIRS_MEDIAN_SPAN",
-        "DUP_PAIRS_MEDIAN_SPAN"
+        "DUP_PAIRS_MEDIAN_SPAN",
+        "REF_REPEAT_FRAC"
     ]
 
 They should be provided in the following form:
 
-	--custom_annotation SVTYPE --custom_annotation SVLEN .... --custom_annotation DUP_PAIRS_MEDIAN_SPAN
+	--custom_annotation SVTYPE --custom_annotation SVLEN .... --custom_annotation REF_REPEAT_FRAC
 
 	filter_variants_pipeline --input_file {sample_name}.refined.vcf.gz \
 			--model_file {input_model} \
@@ -331,6 +332,7 @@ Final CNV callset, one call per event. If SV calls were provided, the output wil
 - `CLUSTER_SUPPORT`: split reads or discordant pairs in the cluster that created a `split_read` or `pair` candidate
 - `BREAKPOINT_SOURCE`: where the breakpoints come from: `split_read` (junction), `pair` (deletion shrunk by discordant pairs) or `depth`; `BREAKPOINT_SUPPORT`: the reads or pairs supporting them
 - `DEPTH_START`, `DEPTH_END`: breakpoints from depth, before refinement
+- `REF_REPEAT_FRAC`: share of the reference 12-mers in the depth interval that occur more than once in it (high in tandem repeats)
 - `CNV_DUP_READS`, `CNV_DEL_READS`: Originally aligned split reads supporting duplication/deletion
 - `CNV_DUP_PAIRS`, `CNV_DEL_PAIRS`: Discordant read pairs supporting duplication (everted pairs) / deletion (pairs spanning the deleted segment); `CNV_DUP_PAIRS_FRAC`, `CNV_DEL_PAIRS_FRAC` are their fractions of the fragments analyzed, and `DUP_PAIRS_MEDIAN_SPAN`, `DEL_PAIRS_MEDIAN_SPAN` their median span. Always present; 0 on single-end data
 - `QUAL`: ML-based quality score, PHRED scale (0-100), above 28 is usually good

@@ -66,13 +66,8 @@ Alignment-based STR genotype caller using Smith-Waterman alignment
         <i>Boolean </i> &mdash;
          Whether to output summary per-locus CSV file. Set to false for large catalogs to reduce I/O. <br />
 </p>
-<p name="STRGenotyper.haploid">
-        <b>STRGenotyper.haploid</b><br />
-        <i>Boolean </i> &mdash;
-         Enable haploid mode: report single allele instead of diploid pairs. Use for X/Y chromosomes in males or haploid organisms. <br />
-</p>
-<p name="STRGenotyper.paired_end">
-        <b>STRGenotyper.paired_end</b><br />
+<p name="STRGenotyper.is_paired_end">
+        <b>STRGenotyper.is_paired_end</b><br />
         <i>Boolean </i> &mdash;
          Enable paired-end mode: reconcile the two mates of each fragment into a single genotyping value (spanning mate wins; else longer estimate) and recover mate-anchored reads. Use for paired-end data. Default: off (single-end). <br />
 </p>
@@ -106,6 +101,21 @@ Alignment-based STR genotype caller using Smith-Waterman alignment
         <i>Int </i> &mdash;
          Minimum number of spanning reads supporting the consensus tract length required to report a micro-allele. Guards against low-coverage indel artifacts. Only used when report_micro_alleles is true. Default: 10. <br />
 </p>
+<p name="STRGenotyper.karyotype">
+        <b>STRGenotyper.karyotype</b><br />
+        <i>String? </i> &mdash;
+         Sample karyotype (XX, XY, X0, XXY, XYY, XXX, XXXY or UNDETERMINED). Only XY makes loci haploid: those on sex_chromosomes outside the genome's PAR regions. Overrides run_ploidy_estimation. <br />
+</p>
+<p name="STRGenotyper.run_ploidy_estimation">
+        <b>STRGenotyper.run_ploidy_estimation</b><br />
+        <i>Boolean </i> &mdash;
+         Estimate the karyotype from the CRAM (estimate_ploidy --sex-only) when karyotype is not given. Default: false, so every locus is diploid. <br />
+</p>
+<p name="STRGenotyper.sex_chromosomes">
+        <b>STRGenotyper.sex_chromosomes</b><br />
+        <i>Array[String] </i> &mdash;
+         Sex chromosome names, used for ploidy estimation and haploid calling. Defaults support chr-prefixed and non-prefixed human references. <br />
+</p>
 </details>
 
 
@@ -134,6 +144,11 @@ Alignment-based STR genotype caller using Smith-Waterman alignment
         <b>STRGenotyper.genotypes_vcf_index</b><br />
         <i>File</i><br />
         Tabix index for the genotypes VCF file
+</p>
+<p name="STRGenotyper.ploidy_report">
+        <b>STRGenotyper.ploidy_report</b><br />
+        <i>File?</i><br />
+        Ploidy report with the estimated karyotype (only when run_ploidy_estimation ran)
 </p>
 
 <hr />

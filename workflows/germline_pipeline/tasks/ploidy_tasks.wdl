@@ -18,6 +18,7 @@ version 1.0
 #   Tasks for genome ploidy estimation and sex-aware VCF post-processing.
 #   EstimatePloidyFromVcf: VCF mode — coverage from SNP DP + BAF analysis
 #   EstimatePloidyFromCram: CRAM mode — mosdepth coverage only
+#   EstimateSexFromCram: sex-only mode — karyotype from a small sample of the CRAM
 
 import "structs.wdl" as Structs
 
@@ -168,6 +169,68 @@ task EstimatePloidyFromCram {
         memory: "4 GB"
         disks: "local-disk " + disk_size + " HDD"
         docker: docker
+    }
+}
+
+task EstimateSexFromCram {
+    input {
+        File input_cram
+        File input_cram_index
+        File ref_fasta
+        File ref_fasta_index
+        File regions
+        File? exclude_regions_bed
+        String sample_id
+        Array[String] sex_chromosomes
+        String docker
+        Int preemptibles
+        Boolean no_address
+        File monitoring_script
+    }
+
+    Int disk_size = ceil(size(input_cram, "GB") + size(ref_fasta, "GB")) + 10
+
+    command <<<
+        set -eo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        # The tool finds the .fai and .crai next to their files
+        ln -s ~{ref_fasta} reference.fasta
+        ln -s ~{ref_fasta_index} reference.fasta.fai
+        ln -s ~{input_cram} input.cram
+        ln -s ~{input_cram_index} input.cram.crai
+
+        echo "******** Estimating sex chromosome karyotype from CRAM ********"
+        estimate_ploidy \
+            --cram input.cram \
+            --sex-only \
+            --reference reference.fasta \
+            --regions-bed ~{regions} \
+            ~{"--exclude-regions-bed " + exclude_regions_bed} \
+            --sex-chromosomes ~{sep=' ' sex_chromosomes} \
+            --sample-id ~{sample_id} \
+            --output-dir .
+
+        if ! grep -m1 "Karyotype:" ~{sample_id}.ploidy_report.txt | awk '{print $NF}' > karyotype.txt; then
+            echo "ERROR: Karyotype not found in ploidy report" >&2
+            echo "UNDETERMINED" > karyotype.txt
+        fi
+        echo "******** DONE (karyotype=$(cat karyotype.txt)) ********"
+    >>>
+
+    output {
+        File ploidy_report = "~{sample_id}.ploidy_report.txt"
+        String karyotype = read_string("karyotype.txt")
+        File monitoring_log = "monitoring.log"
+    }
+
+    runtime {
+        preemptible: "~{preemptibles}"
+        cpu: 2
+        memory: "4 GB"
+        disks: "local-disk " + disk_size + " HDD"
+        docker: docker
+        noAddress: no_address
     }
 }
 

@@ -219,16 +219,27 @@ task SuppressHetOnSexChromosomes {
         File input_vcf_index
         String sample_id
         File par_regions
+        File ref_fasta  # REF base for gVCF blocks split at PAR boundaries
+        File ref_fasta_index
+        Array[String] sex_chromosomes  # contigs converted to haploid outside the PARs
+        File? input_hcr  # HCR of a gVCF input: regenerated on the sex chromosomes
+        Int hcr_gq_threshold = 20  # same as UGPostProcessing
+        # Works for VCF and gVCF (blocks spanning a PAR boundary are split)
         String docker
         Int preemptibles
         File monitoring_script
     }
-
+    # gVCF inputs keep the .g.vcf.gz ending so the VCF and gVCF outputs get different names
+    Boolean is_gvcf = basename(input_vcf, ".g.vcf.gz") != basename(input_vcf)
+    String output_suffix = if is_gvcf then "haploid_chrXY.g.vcf.gz" else "haploid_chrXY.vcf.gz"
+    String output_vcf_name = "~{sample_id}.~{output_suffix}"
+    String output_hcr_name = "~{sample_id}.haploid_chrXY.hcr.bed"
     Int vcf_size = ceil(size(input_vcf, "GB"))
-    Int disk_size = 2 * vcf_size + 10
+    Int disk_size = 2 * vcf_size + ceil(size(ref_fasta, "GB")) + 10
 
     command <<<
-        set -eo pipefail
+        set -exo pipefail
+
         bash ~{monitoring_script} | tee monitoring.log >&2 &
 
         echo "******** Converting non-PAR chrX/Y to haploid genotypes ********"
@@ -236,15 +247,19 @@ task SuppressHetOnSexChromosomes {
         convert_haploid_regions \
             --input_vcf ~{input_vcf} \
             --par_regions ~{par_regions} \
-            --output_vcf ~{sample_id}.haploid_chrXY.vcf.gz
+            --reference ~{ref_fasta} \
+            --sex_chromosomes ~{sep=" " sex_chromosomes} \
+            --output_vcf ~{output_vcf_name} \
+            ~{"--input_hcr " + input_hcr} ~{if defined(input_hcr) then "--output_hcr " + output_hcr_name + " --hcr_gq_threshold ~{hcr_gq_threshold}" else ""}
 
-        bcftools index -t ~{sample_id}.haploid_chrXY.vcf.gz
+        bcftools index -t ~{output_vcf_name}
         echo "******** DONE ********"
     >>>
 
     output {
-        File haploid_vcf = "~{sample_id}.haploid_chrXY.vcf.gz"
-        File haploid_vcf_index = "~{sample_id}.haploid_chrXY.vcf.gz.tbi"
+        File haploid_vcf = "~{output_vcf_name}"
+        File haploid_vcf_index = "~{output_vcf_name}.tbi"
+        File? haploid_hcr = "~{output_hcr_name}"
         File monitoring_log = "monitoring.log"
     }
 
@@ -258,3 +273,4 @@ task SuppressHetOnSexChromosomes {
       maxRetries: 1
     }
 }
+

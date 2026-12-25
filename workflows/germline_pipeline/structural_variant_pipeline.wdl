@@ -24,8 +24,8 @@ version 1.0
 # create an assembly file out of the cram files
 # run UA alingnment on that
 # fix the UA alignment which are secondarily mapped to decoy or with low mapq
-# Run gridss.IdentifyVariants and gridss.AnnotateVariants
-# Run R script / GRIPSS for filtering and linkage the variants
+# Run gridss.IdentifyVariants and ugbio_sv sv_annotate
+# Run ugbio_sv sv_link (germline) / GRIPSS (somatic) for filtering and linkage of the variants, then sv_convert
 #
 # CHANGELOG
 # 1.11.0 Pipeline optimized for the AWS
@@ -42,7 +42,7 @@ import "tasks/genome_resources.wdl" as GenomeResourcesLib
 workflow SVPipeline {
     input {
         # Workflow args
-        String pipeline_version = "1.38.1" # !UnusedDeclaration
+        String pipeline_version = "1.39.0" # !UnusedDeclaration
 
         String base_file_name
         Array[File] input_germline_crams = []
@@ -72,7 +72,6 @@ workflow SVPipeline {
         Boolean run_giraffe
         String? prefilter_query
         
-        String? gridss_metrics_interval
         # gripss optional args
         File? pon_sgl_file
         File? pon_sv_file
@@ -127,7 +126,7 @@ workflow SVPipeline {
 
     }
     meta {
-        description : "Runs Structural variant pipeline\nThis pipeline supports germline and somatic modes\nThe input of that pipeline is cram files and the output is vcf file\nThe steps of the pipeline are as following:\n-Create an assembly file out of the cram files\n-Run UA alingnment on that\n-Choose which of the alignments (original or UA) are the best\nAssign reads to the haplotypes\-Run gridss.IdentifyVariants and gridss.AnnotateVariants\n-Run R script / GRIPSS for filtering and linkage the variants\n\n<b>When Running in AWS HealthOmics this pipeline should run with [dynamic storage](https://docs.omics.ai/products/workbench/engines/parameters/aws-healthomics#storage_type-dynamic-or-static)</b>"
+        description : "Runs Structural variant pipeline\nThis pipeline supports germline and somatic modes\nThe input of that pipeline is cram files and the output is vcf file\nThe steps of the pipeline are as following:\n-Create an assembly file out of the cram files\n-Run UA alingnment on that\n-Choose which of the alignments (original or UA) are the best\nAssign reads to the haplotypes\-Run gridss.IdentifyVariants and ugbio_sv sv_annotate\n-Run ugbio_sv sv_link (germline) / GRIPSS (somatic) for filtering and linkage the variants\n\n<b>When Running in AWS HealthOmics this pipeline should run with [dynamic storage](https://docs.omics.ai/products/workbench/engines/parameters/aws-healthomics#storage_type-dynamic-or-static)</b>"
         author: "Ultima Genomics"
         WDL_AID: { exclude: [
             "pipeline_version",
@@ -144,8 +143,6 @@ workflow SVPipeline {
             "AlignWithUA.reference_fasta",
             "AlignWithUA.reference_fasta_index",
             "IdentifyVariants.no_adress",
-            "MergeVCFs.disk_size",
-            "MergeVCFs.gitc_path",
             "AlignWithUA.v_aware_vcf",
             "IdentifyVariants.input_crams",
             "IdentifyVariants.input_crams_indexes",
@@ -154,12 +151,6 @@ workflow SVPipeline {
             "AnnotateVCF.Globals.glob",
             "SingleSampleQC.Globals.glob",
             "VariantCallingEvaluation.Globals.glob",
-            "aws_AnnotateVariants.interval",
-            "AnnotateVariants.germline_metrics",
-            "AnnotateVariants.tumor_metrics",
-            "AnnotateVariants.assembly_metrics",
-            "AnnotateVariants.cpu_override",
-            "AnnotateVariants.memory_override",
             "AlignWithUA.memory_gb",
             "ConvertToUbam.cache_tarball",
             "ConvertToUbam.disk_size",
@@ -279,11 +270,6 @@ workflow SVPipeline {
             help: "Expression (in bcftools view format) to filter the variants before annotation",
             category:"optional"
         }
-        gridss_metrics_interval: {
-            type: "String",
-            help: "Interval for collecting gridss metrics",
-            category:"optional"
-        }
         config_file_string: {
             type: "String",
             help: "Gridss config file content",
@@ -358,7 +344,7 @@ workflow SVPipeline {
         }
         num_shards: {
             type: "Int",
-            help: "Relevant for scatter tasks, which are CreateAssembly and gridss.AnnotateVariants",
+            help: "Relevant for scatter tasks, which are CreateAssembly and MatchReadsToHaplotypes",
             category:"required"
         }
         scatter_intervals_break: {
@@ -378,22 +364,22 @@ workflow SVPipeline {
         }
         annotate_variants_memory_override: {
             type: "Int",
-            help: "memory override for annotate_variants task",
+            help: "memory override (GB) of the SvAnnotate task. Default 2 x CPUs + 8",
             category: "advanced"
         }
         convert_vcf_format_memory_override: {
             type: "Int",
-            help: "memory override for convert_vcf_format task",
+            help: "memory override (GB) of the ConvertVcfFormat task. Default 6",
             category: "advanced"
         }
         germline_link_variants_memory_override: {
             type: "Int",
-            help: "memory override for germline_link_variants task",
+            help: "memory override (GB) of the GermlineLinkVariants task. Default 6",
             category: "advanced"
         }
         annotate_variants_cpu_override: {
             type: "Int",
-            help: "cpu override for annotate_variants task",
+            help: "CPUs (parallel annotation processes) of the SvAnnotate task. Default 8",
             category: "advanced"
         }
         create_md5_checksum_outputs: {
@@ -500,7 +486,6 @@ workflow SVPipeline {
     File? blacklist_bed_resolved = if defined(blacklist_bed) then blacklist_bed else GenomeResources.resources[reference_genome].sv_blacklist
 
     File monitoring_script = select_first([monitoring_script_input, global.monitoring_script])
-    Boolean is_aws = if(defined(cloud_provider_override) && select_first([cloud_provider_override]) == "aws") then true else false
 
     if(length(input_germline_crams)>0){
         call UGGeneralTasks.ExtractSampleNameFlowOrder as ExtractSampleNameGermline {
@@ -549,7 +534,7 @@ workflow SVPipeline {
                 input_tumor_crams_indexes = input_tumor_crams_indexes,
                 output_prefix = base_file_name +"_assembly",
                 is_paired_end = is_paired_end,
-                make_examples_docker = global.ug_make_examples_docker,
+                sv_assembly_docker = global.ug_sv_assembly_docker,
                 references = references,
                 interval = interval,
                 min_base = min_base,
@@ -735,139 +720,57 @@ workflow SVPipeline {
         }
     }
 
-    if(is_aws)
-    {
-
-            if (length(input_germline_crams)>0) {
-                call CollectGridssMetrics as germline_CollectGridssMetrics {
-                    input:
-                        input_cram = input_germline_crams[0],
-                        input_cram_index = input_germline_crams_indexes[0],
-                        references = references,
-                        interval = gridss_metrics_interval,
-                        is_paired_end = is_paired_end,
-                        gridss_docker = global.gridss_docker,
-                        monitoring_script = monitoring_script,
-                        preemptible_tries = preemptibles,
-                        no_address = no_address
-                }
-                # Abort if the input data have a very high chimeric read rate
-                call CheckChimericRate as germline_CheckReadQuality {
-                    input:
-                        alignment_summary_metrics = germline_CollectGridssMetrics.out_metrics[0],
-                        max_chimeric_rate = max_chimeric_rate_,
-                        docker = global.gridss_docker,
-                        preemptible_tries = preemptibles,
-                        no_address = no_address
-                }
-            }
-            if(length(input_tumor_crams)>0) {
-                call CollectGridssMetrics as tumor_CollectGridssMetrics {
-                    input:
-                        input_cram = input_tumor_crams[0],
-                        input_cram_index = input_tumor_crams_indexes[0],
-                        references = references,
-                        interval = gridss_metrics_interval,
-                        is_paired_end = is_paired_end,
-                        gridss_docker = global.gridss_docker,
-                        monitoring_script = monitoring_script,
-                        preemptible_tries = preemptibles,
-                        no_address = no_address
-                }
-                # Abort if the input data have a very high chimeric read rate
-                call CheckChimericRate as tumor_CheckReadQuality {
-                    input:
-                        alignment_summary_metrics = tumor_CollectGridssMetrics.out_metrics[0],
-                        max_chimeric_rate = max_chimeric_rate_,
-                        docker = global.gridss_docker,
-                        preemptible_tries = preemptibles,
-                        no_address = no_address
-                }
-            }
-
-            call CollectGridssMetrics as assembly_CollectGridssMetrics {
+    # read-quality gate: abort on a high chimeric read rate of the first CRAM of each category
+    if (length(input_germline_crams) > 0) {
+        call CheckReadQuality as germline_CheckReadQuality {
             input:
-                input_cram = assembly_file,
-                input_cram_index = assembly_file_index,
+                input_cram = input_germline_crams[0],
+                input_cram_index = input_germline_crams_indexes[0],
                 references = references,
-                interval = gridss_metrics_interval,
-                is_paired_end = is_paired_end,
-                gridss_docker = global.gridss_docker,
+                max_chimeric_rate = max_chimeric_rate_,
+                docker = global.ugbio_sv_docker,
                 monitoring_script = monitoring_script,
                 preemptible_tries = preemptibles,
                 no_address = no_address
-            }
-
-            call AnnotateVariants as aws_AnnotateVariants {
-            input:
-                input_vcf = select_first([PreFilterCandidates.filtered_vcf, IdentifyVariants.identify_vcf]),
-                input_vcf_index = select_first([PreFilterCandidates.filtered_vcf_index, IdentifyVariants.identify_vcf_index]),
-                input_germline_crams = input_germline_crams,
-                input_germline_crams_indexes = input_germline_crams_indexes,
-                input_tumor_crams = input_tumor_crams,
-                input_tumor_crams_indexes = input_tumor_crams_indexes,
-                references =references,
-                assembly = assembly_file,
-                assembly_index = assembly_file_index,
-                config_file_string = config_file_string,
-                output_vcf_prefix = base_file_name,
-                blacklist_bed = blacklist_bed_resolved,
-                is_somatic = is_somatic,
-                number_of_shards = 1,
-                germline_metrics = germline_CollectGridssMetrics.out_metrics,
-                tumor_metrics = tumor_CollectGridssMetrics.out_metrics,
-                assembly_metrics = assembly_CollectGridssMetrics.out_metrics,
-                gridss_docker = global.gridss_docker,
-                cloud_provider_override = cloud_provider_override,
-                preemptible_tries = preemptibles,
-                monitoring_script = monitoring_script,
-                no_address = no_address,
-                cpu_override = annotate_variants_cpu_override,
-                memory_override = annotate_variants_memory_override,
-            }
+        }
     }
-    if(!is_aws){
-        scatter (interval in ScatterIntervalList.out){
-            call AnnotateVariants {
+    if (length(input_tumor_crams) > 0) {
+        call CheckReadQuality as tumor_CheckReadQuality {
             input:
-                input_vcf = select_first([PreFilterCandidates.filtered_vcf, IdentifyVariants.identify_vcf]),
-                input_vcf_index = select_first([PreFilterCandidates.filtered_vcf_index, IdentifyVariants.identify_vcf_index]),
-                input_germline_crams = input_germline_crams,
-                input_germline_crams_indexes = input_germline_crams_indexes,
-                input_tumor_crams = input_tumor_crams,
-                input_tumor_crams_indexes = input_tumor_crams_indexes,
-                references =references,
-                interval = interval,
-                assembly = assembly_file,
-                assembly_index = assembly_file_index,
-                config_file_string = config_file_string,
-                output_vcf_prefix = base_file_name,
-                blacklist_bed = blacklist_bed_resolved,
-                is_somatic = is_somatic,
-                number_of_shards = ScatterIntervalList.interval_count,
-                gridss_docker = global.gridss_docker,
-                cloud_provider_override = cloud_provider_override,
-                preemptible_tries = preemptibles,
+                input_cram = input_tumor_crams[0],
+                input_cram_index = input_tumor_crams_indexes[0],
+                references = references,
+                max_chimeric_rate = max_chimeric_rate_,
+                docker = global.ugbio_sv_docker,
                 monitoring_script = monitoring_script,
-                no_address = no_address,
-                memory_override = annotate_variants_memory_override
-            }
-    }
-
-        call UGGeneralTasks.MergeVCFs as MergeVCFs {
-            input:
-            input_vcfs = AnnotateVariants.annotated_vcf,
-            input_vcfs_indexes = AnnotateVariants.annotated_vcf,
-            output_vcf_name = base_file_name + ".ann.vcf.gz",
-            preemptible_tries = preemptibles,
-            monitoring_script = monitoring_script,
-            docker = global.broad_gatk_docker,
-            no_address = no_address
+                preemptible_tries = preemptibles,
+                no_address = no_address
         }
     }
 
-    File annotated_vcf = select_first([aws_AnnotateVariants.annotated_vcf, MergeVCFs.output_vcf])
-    File annotated_vcf_index = select_first([aws_AnnotateVariants.annotated_vcf_index, MergeVCFs.output_vcf_index])
+    call SvAnnotate {
+        input:
+            input_vcf = select_first([PreFilterCandidates.filtered_vcf, IdentifyVariants.identify_vcf]),
+            input_vcf_index = select_first([PreFilterCandidates.filtered_vcf_index, IdentifyVariants.identify_vcf_index]),
+            input_tumor_crams = input_tumor_crams,
+            input_tumor_crams_indexes = input_tumor_crams_indexes,
+            input_germline_crams = input_germline_crams,
+            input_germline_crams_indexes = input_germline_crams_indexes,
+            assembly = assembly_file,
+            assembly_index = assembly_file_index,
+            references = references,
+            blacklist_bed = blacklist_bed_resolved,
+            output_vcf_prefix = base_file_name,
+            cpu_override = annotate_variants_cpu_override,
+            memory_override = annotate_variants_memory_override,
+            docker = global.ugbio_sv_docker,
+            monitoring_script = monitoring_script,
+            preemptible_tries = preemptibles,
+            no_address = no_address
+    }
+
+    File annotated_vcf = SvAnnotate.annotated_vcf
+    File annotated_vcf_index = SvAnnotate.annotated_vcf_index
 
     if(!is_somatic) {
         call GermlineLinkVariants {
@@ -876,7 +779,7 @@ workflow SVPipeline {
                 input_vcf_index = annotated_vcf_index,
                 references = references,
                 output_vcf_prefix = base_file_name,
-                gridss_docker = global.gridss_docker,
+                docker = global.ugbio_sv_docker,
                 preemptible_tries = preemptibles,
                 monitoring_script = monitoring_script,
                 no_address = no_address,
@@ -913,7 +816,7 @@ workflow SVPipeline {
                 input_vcf = select_first([GermlineLinkVariants.linked_vcf, SomaticGripss.gripss_vcf]),
                 input_vcf_index = select_first([GermlineLinkVariants.linked_vcf_index, SomaticGripss.gripss_vcf_index]),
                 output_vcf_prefix = base_file_name,
-                gridss_docker = global.gridss_docker,
+                docker = global.ugbio_sv_docker,
                 references = references,
                 preemptible_tries = preemptibles,
                 monitoring_script = monitoring_script,
@@ -958,37 +861,100 @@ workflow SVPipeline {
     }
 }
 
-task CheckChimericRate {
+task SvAnnotate {
     input {
-        File alignment_summary_metrics
-        Float max_chimeric_rate
+        File input_vcf
+        File input_vcf_index
+        Array[File] input_tumor_crams
+        Array[File] input_tumor_crams_indexes
+        Array[File] input_germline_crams
+        Array[File] input_germline_crams_indexes
+        File assembly
+        File assembly_index
+        References references
+        File? blacklist_bed
+        String output_vcf_prefix
+        Int? cpu_override
+        Int? memory_override
         String docker
+        File monitoring_script
         Int preemptible_tries
         Boolean no_address
     }
-    String sample_label = basename(alignment_summary_metrics, ".alignment_summary_metrics")
-
+    Int cpu = select_first([cpu_override, 8])
+    Int mem = select_first([memory_override, 2 * cpu + 8])  # peak about 8 GiB with 8 processes on WGS
+    Int disk_size = ceil(size(input_tumor_crams, "GB") + size(input_germline_crams, "GB") + size(assembly, "GB") + size(references.ref_fasta, "GB")) + 20
     command <<<
-        set -eo pipefail
-        # PCT_CHIMERAS of the PAIR row, or the UNPAIRED row for single-end
-        awk -F '\t' -v max_chim=~{max_chimeric_rate} '
-            $1 == "CATEGORY" { for (i = 1; i <= NF; i++) col[$i] = i }
-            $1 == "UNPAIRED" && !paired { chim = $col["PCT_CHIMERAS"] }
-            $1 == "PAIR"     { chim = $col["PCT_CHIMERAS"]; paired = 1 }
-            END {
-                print "~{sample_label}: PCT_CHIMERAS=" chim > "/dev/stderr"
-                if (chim > max_chim) {
-                    print "Error: the chimeric read rate of ~{sample_label} (" chim ") is above max_chimeric_rate " max_chim "; aborting SVPipeline" > "/dev/stderr"
-                    exit 1
-                }
-            }' ~{alignment_summary_metrics}
+        set -xeo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        inputs=()
+        for cram in ~{sep=" " input_tumor_crams}; do inputs+=(--input "$cram"); done
+        for cram in ~{sep=" " input_germline_crams}; do inputs+=(--input "$cram"); done
+
+        # GRIDSS AnnotateVariants equivalent (GRIDSS-compatible VCF). Tumor inputs first: the sample columns follow
+        # the IdentifyVariants sample order; inputs of one sample (read group SM) share a column
+        sv_annotate \
+            --input_vcf ~{input_vcf} \
+            --assembly ~{assembly} \
+            "${inputs[@]}" \
+            --reference ~{references.ref_fasta} \
+            ~{"--blacklist " + blacklist_bed} \
+            --processes ~{cpu} \
+            --output_vcf ~{output_vcf_prefix}.ann.vcf.gz
     >>>
     runtime {
-        memory: "1 GiB"
-        cpu: 1
+        memory: mem + " GiB"
+        cpu: cpu
+        disks: "local-disk " + disk_size + " SSD"  # reads the CRAMs; HDD reads at ~6 MiB/s
         docker: docker
         preemptible: preemptible_tries
         noAddress: no_address
+    }
+    output {
+        File monitoring_log = "monitoring.log"
+        File annotated_vcf = "~{output_vcf_prefix}.ann.vcf.gz"
+        File annotated_vcf_index = "~{output_vcf_prefix}.ann.vcf.gz.tbi"
+    }
+}
+
+task CheckReadQuality {
+    input {
+        File input_cram
+        File input_cram_index
+        References references
+        Float max_chimeric_rate
+        String docker
+        File monitoring_script
+        Int preemptible_tries
+        Boolean no_address
+    }
+    String name = basename(input_cram)
+    Int cpu = 8
+    Int disk_size = ceil(size(input_cram, "GB") + size(references.ref_fasta, "GB")) + 20
+    command <<<
+        set -xeo pipefail
+        bash ~{monitoring_script} | tee monitoring.log >&2 &
+
+        # chimeric read rate (Picard PCT_CHIMERAS); fails when it is above max_chimeric_rate
+        sv_check_read_quality \
+            --input ~{input_cram} \
+            --reference ~{references.ref_fasta} \
+            --processes ~{cpu} \
+            --output ~{name}.read_quality.json \
+            --max_chimeric_rate ~{max_chimeric_rate}
+    >>>
+    runtime {
+        memory: "8 GiB"
+        cpu: cpu
+        disks: "local-disk " + disk_size + " SSD"  # reads the whole CRAM; HDD reads at ~6 MiB/s
+        docker: docker
+        preemptible: preemptible_tries
+        noAddress: no_address
+    }
+    output {
+        File monitoring_log = "monitoring.log"
+        File read_quality_json = "~{name}.read_quality.json"
     }
 }
 
@@ -1000,7 +966,7 @@ task CreateAssembly {
         Array[File] input_tumor_crams_indexes
         Boolean is_somatic
         String output_prefix
-        String make_examples_docker
+        String sv_assembly_docker
         References references
         File interval
         Int min_base
@@ -1070,17 +1036,15 @@ task CreateAssembly {
             echo $input_string
             echo $input_index_string
 
-            tool \
+            svassembly \
             --input "$input_string" \
             --cram-index "$input_index_string" \
             ~{if is_somatic then "--somatic-active-areas" else ""} \
             --output ~{output_prefix} \
-            --ref ~{references.ref_fasta} \
+            --reference ~{references.ref_fasta} \
             --bed interval.bed \
-            --min-base ~{min_base} \
+            --assembly-min-base-quality ~{min_base} \
             --min-mapq ~{min_mapq} \
-            --median-coverage 1 \
-            --background-median-coverage 1 \
             --max-reads-per-region ~{max_reads_per_partition} \
             ~{"--min-feature-length '" + min_sc_indel_size + "'"} \
             ~{"--min-mismatch-count '" + min_mismatch_count + "'"} \
@@ -1089,12 +1053,9 @@ task CreateAssembly {
             --haps-hp-dedup true \
             --haps-read-witness true \
             ~{sv_assembly_args} \
-            --prog \
-            --sv \
-            --htslib \
+            --progress \
             ~{if is_paired_end then "--extended-mate-recovery" else ""} \
-            ~{if is_paired_end && defined(extended_mate_recovery_max_ref_span) then "--extended-mate-recovery-max-ref-span " + extended_mate_recovery_max_ref_span else ""} \
-            --realigned-sam
+            ~{if is_paired_end && defined(extended_mate_recovery_max_ref_span) then "--extended-mate-recovery-max-ref-span " + extended_mate_recovery_max_ref_span else ""}
 
 
         else
@@ -1122,17 +1083,15 @@ task CreateAssembly {
                 samtools index input_tumor.cram
             fi
 
-            tool \
+            svassembly \
             ~{if is_somatic then (if defined_germline then "--input input_tumor.cram\\;input_germline.cram" else "--input input_tumor.cram") else "--input input_germline.cram"} \
             ~{if is_somatic then (if defined_germline then "--cram-index input_tumor.cram.crai\\;input_germline.cram.crai" else "--cram-index input_tumor.cram.crai") else "--cram-index input_germline.cram.crai"} \
             ~{if is_somatic then "--somatic-active-areas" else ""} \
             --output ~{output_prefix} \
-            --ref ~{references.ref_fasta} \
+            --reference ~{references.ref_fasta} \
             --bed interval.bed \
-            --min-base ~{min_base} \
+            --assembly-min-base-quality ~{min_base} \
             --min-mapq ~{min_mapq} \
-            --median-coverage 1 \
-            --background-median-coverage 1 \
             --max-reads-per-region ~{max_reads_per_partition} \
             ~{"--min-feature-length '" + min_sc_indel_size + "'"} \
             ~{"--min-mismatch-count '" + min_mismatch_count + "'"} \
@@ -1141,13 +1100,10 @@ task CreateAssembly {
             --haps-hp-dedup true \
             --haps-read-witness true \
             ~{sv_assembly_args} \
-            --prog \
+            --progress \
             --interval-target-nreads 10000 \
-            --sv \
-            --htslib \
             ~{if is_paired_end then "--extended-mate-recovery" else ""} \
-            ~{if is_paired_end && defined(extended_mate_recovery_max_ref_span) then "--extended-mate-recovery-max-ref-span " + extended_mate_recovery_max_ref_span else ""} \
-            --realigned-sam 
+            ~{if is_paired_end && defined(extended_mate_recovery_max_ref_span) then "--extended-mate-recovery-max-ref-span " + extended_mate_recovery_max_ref_span else ""}
 
         fi
 
@@ -1168,7 +1124,7 @@ task CreateAssembly {
         memory: mem + " GiB"
         cpu: 1
         disks: "local-disk " + disk_size + " HDD"
-        docker: make_examples_docker
+        docker: sv_assembly_docker
         preemptible: preemptible_tries
         noAddress: no_address
     }
@@ -1575,293 +1531,13 @@ task PreFilterCandidates {
     }
 }
 
-task CollectGridssMetrics{
-    input{
-        File input_cram
-        File input_cram_index
-        References references
-        String? interval
-        Boolean is_paired_end
-
-        String gridss_docker
-        File monitoring_script
-        Int preemptible_tries
-        Boolean no_address
-    }
-
-    Int disk_size = ceil(size(input_cram,"GB") + size(input_cram_index,"GB") + size(references.ref_fasta,"GB")) + 20
-    String output_file = input_cram + ".gridss.working/" + basename(input_cram)
-    String output_folder = input_cram + ".gridss.working/"
-    Int mem = 8
-    Int java_mem = mem - 2
-    Int cpu = 4
-
-    command{
-set -xeo pipefail
-
-bash ~{monitoring_script} | tee monitoring.log >&2 &
-mkdir -p ~{input_cram}.gridss.working
-# Decode the CRAM with multithreaded samtools (faster). No REFERENCE_SEQUENCE: it makes the tool open INPUT twice
-samtools view -@ ~{cpu - 1} -u -T ~{references.ref_fasta} ~{input_cram} | \
-java -Xmx~{java_mem}g -Xms~{java_mem}g -cp /opt/gridss/gridss--gridss-jar-with-dependencies.jar gridss.analysis.CollectGridssMetrics \
-INPUT=/dev/stdin \
-OUTPUT=~{output_file} \
-THRESHOLD_COVERAGE=25000 \
-FILE_EXTENSION=null \
-GRIDSS_PROGRAM=CollectCigarMetrics \
-GRIDSS_PROGRAM=CollectMapqMetrics \
-GRIDSS_PROGRAM=CollectTagMetrics \
-GRIDSS_PROGRAM=CollectIdsvMetrics \
-GRIDSS_PROGRAM=ReportThresholdCoverage \
-PROGRAM=null \
-PROGRAM=CollectInsertSizeMetrics \
-PROGRAM=CollectAlignmentSummaryMetrics \
-COMPRESSION_LEVEL=5 \
-CREATE_INDEX=false \
-CREATE_MD5_FILE=false \
-GA4GH_CLIENT_SECRETS=client_secrets.json \
-MAX_RECORDS_IN_RAM=500000 \
-QUIET=false \
-VALIDATION_STRINGENCY=STRICT \
-VERBOSITY=INFO \
-~{"INTERVALS=" + interval}
-    }
-    parameter_meta {
-      input_cram: {
-          localization_optional: true
-      }
-    }
-    runtime {
-        memory: mem + " GiB"
-        cpu: cpu
-        disks: "local-disk " + disk_size + " HDD"
-        docker: gridss_docker
-        preemptible: preemptible_tries
-        noAddress: no_address
-    }
-    output {
-        File monitoring_log = "monitoring.log"
-        # alignment_summary_metrics is first so it has the same index for single- and paired-end
-        Array[File] out_metrics = if is_paired_end then [output_file + ".alignment_summary_metrics", output_file + ".cigar_metrics", output_file + ".mapq_metrics",output_file + ".coverage.blacklist.bed", output_file + ".tag_metrics", output_file + ".idsv_metrics", output_file + ".insert_size_metrics"] else [output_file + ".alignment_summary_metrics", output_file + ".cigar_metrics", output_file + ".mapq_metrics",output_file + ".coverage.blacklist.bed", output_file + ".tag_metrics", output_file + ".idsv_metrics"]
-    }
-}
-
-task AnnotateVariants {
-    input {
-        File input_vcf
-        File input_vcf_index
-        Array[File] input_germline_crams
-        Array[File] input_germline_crams_indexes
-        Array[File] input_tumor_crams
-        Array[File] input_tumor_crams_indexes
-        References references
-        File assembly
-        File assembly_index
-        File? interval
-        String output_vcf_prefix
-        String config_file_string
-        File? blacklist_bed
-        Boolean is_somatic
-        Int number_of_shards
-        Array[File]? germline_metrics
-        Array[File]? tumor_metrics
-        Array[File]? assembly_metrics
-        String gridss_docker
-        String? cloud_provider_override
-        File monitoring_script
-        Int preemptible_tries
-        Boolean no_address
-        Int? cpu_override
-        Int? memory_override
-    }
-    Int disk_size = 3*ceil(
-            size(input_germline_crams,"GB")/number_of_shards +
-            size(input_tumor_crams, "GB")/number_of_shards +
-            size(assembly,"GB")/number_of_shards + size(references.ref_fasta,"GB")) + 10
-    Boolean is_aws = if(defined(cloud_provider_override) && select_first([cloud_provider_override]) == "aws") then true else false
-    Boolean defined_germline = if(length(input_germline_crams)>0) then true else false
-    Int cpu = select_first([ cpu_override, if(is_aws) then 2 else 1])
-    Int mem = select_first([ memory_override, if(!is_somatic) then 8 else 128 ])
-    # variables for metrics files reordering
-    Boolean defined_germline_metrics = if(defined(germline_metrics)) then true else false
-    Boolean defined_tumor_metrics = if(defined(tumor_metrics)) then true else false
-    Boolean defined_assembly_metrics = if(defined(assembly_metrics)) then true else false
-
-    command <<<
-        set -o pipefail
-        set -o xtrace
-        set -e
-        bash ~{monitoring_script} | tee monitoring.log >&2 &
-        python3 <<CODE
-        import re
-        text = "~{config_file_string}"
-        pattern = r'(\w+(?:\.\w+)+\s*=\s*(?:\d+(?:\.\d+)?|true|false|\w+))'
-        split_text = re.findall(pattern, text)
-
-        # Join the split strings with a newline character
-        output_text = "\n".join(split_text)
-
-        with open("gridss.config", "w") as file:
-            file.write(output_text)
-        CODE
-
-        ### Order metrics files to be in the same order as the input cram files ###
-        if ~{defined_germline_metrics}
-        then
-            input_germline_crams_string="~{sep=',' input_germline_crams}"
-            first_cram=$(echo $input_germline_crams_string | awk -F "," '{print $1}')
-            germline_working_folder=$first_cram".gridss.working/"
-            mkdir -p $germline_working_folder
-            for germline_metric_file in ~{sep=' ' germline_metrics}; do
-                cp $germline_metric_file $germline_working_folder
-            done
-            ls -lrta $germline_working_folder
-        fi
-
-        if ~{defined_tumor_metrics}
-        then
-            input_tumor_crams_string="~{sep=',' input_tumor_crams}"
-            first_cram=$(echo $input_tumor_crams_string | awk -F "," '{print $1}')
-            tumor_working_folder=$first_cram".gridss.working/"
-            mkdir -p $tumor_working_folder
-            for tumor_metric_file in ~{sep=' ' tumor_metrics}; do
-                cp $tumor_metric_file $tumor_working_folder
-            done
-            ls -lrta $tumor_working_folder
-        fi
-
-        if ~{defined_assembly_metrics}
-        then
-            assembly_working_folder="~{assembly}.gridss.working/"
-            mkdir -p $assembly_working_folder
-            for assembly_metric_file in ~{sep=' ' assembly_metrics}; do
-                cp $assembly_metric_file $assembly_working_folder
-            done
-            ls -lrta $assembly_working_folder
-        fi
-        ### Done order metrics files ###
-
-        if ~{is_aws}
-        then
-            if ~{is_somatic}
-            then
-                input_tumor_crams_string="I=~{sep=' I=' input_tumor_crams}"
-            else
-                input_tumor_crams_string=""
-            fi
-            if ~{defined_germline}
-            then
-                input_germline_crams_string="I=~{sep=' I=' input_germline_crams}"
-            else
-                input_germline_crams_string=""
-            fi
-
-            echo $input_tumor_crams_string
-            echo $input_germline_crams_string
-
-
-            java -Xmx~{mem-4}g -Xms~{mem/2}g -cp /opt/gridss/gridss--gridss-jar-with-dependencies.jar gridss.AnnotateVariants \
-                INPUT_VCF=~{input_vcf} \
-                R=~{references.ref_fasta} \
-                $input_tumor_crams_string \
-                $input_germline_crams_string \
-                ~{"BLACKLIST= " + blacklist_bed} \
-                C=gridss.config \
-                ASSEMBLY=~{assembly} \
-                OUTPUT_VCF=~{output_vcf_prefix}.ann.vcf \
-                THREADS=1
-
-        else
-            # convert interval list to bed file
-            gatk  \
-            IntervalListToBed -I ~{interval} -O interval.bed
-
-            # take only the relevant part from the vcf
-            bcftools view -R interval.bed ~{input_vcf} -o output_region.vcf
-            input_vcf=output_region.vcf
-
-            # download only the relevant part of the crams
-            if ~{is_somatic}
-            then
-                gatk  \
-                    PrintReads \
-                -I ~{sep=' -I ' input_tumor_crams} \
-                -O /dev/stdout \
-                -L ~{interval} \
-                -R ~{references.ref_fasta} | \
-                samtools view -C -T ~{references.ref_fasta} -o input_tumor.cram --output-fmt-option embed_ref=1 -
-
-                samtools index input_tumor.cram
-            fi
-
-            if ~{defined_germline}
-            then
-                gatk  \
-                    PrintReads \
-                -I ~{sep=' -I ' input_germline_crams} \
-                -O /dev/stdout \
-                -L ~{interval} \
-                -R ~{references.ref_fasta} | \
-                samtools view -C -T ~{references.ref_fasta} -o input_germline.cram --output-fmt-option embed_ref=1 -
-
-                samtools index input_germline.cram
-            fi
-
-        gatk \
-            PrintReads \
-          -I ~{assembly} \
-          -O /dev/stdout \
-          -L ~{interval} \
-          -R ~{references.ref_fasta} | \
-            samtools view -C -T ~{references.ref_fasta} -o assembly_partial.cram --output-fmt-option embed_ref=1 -
-
-        samtools index assembly_partial.cram
-
-            java -Xmx~{mem-4}g -Xms~{mem/2}g -cp /opt/gridss/gridss--gridss-jar-with-dependencies.jar gridss.AnnotateVariants \
-            INPUT_VCF=$input_vcf \
-            R=~{references.ref_fasta} \
-            ~{if is_somatic then "I=input_tumor.cram" else ""} \
-            ~{if defined_germline then "I=input_germline.cram" else ""} \
-            ~{"BLACKLIST= " + blacklist_bed} \
-            C=gridss.config \
-            ASSEMBLY=assembly_partial.cram \
-            OUTPUT_VCF=~{output_vcf_prefix}.ann.vcf \
-            THREADS=1
-        fi
-    >>>
-    parameter_meta {
-      input_tumor_crams: {
-          localization_optional: true
-      }
-      input_germline_crams: {
-          localization_optional: true
-      }
-      assembly: {
-          localization_optional: true
-      }
-    }
-    runtime {
-        memory: mem + " GiB"
-        cpu: cpu
-        disks: "local-disk " + disk_size + " HDD"
-        docker: gridss_docker
-        preemptible: preemptible_tries
-        noAddress: no_address
-    }
-    output {
-        File monitoring_log = "monitoring.log"
-        File annotated_vcf = "~{output_vcf_prefix}.ann.vcf"
-        File annotated_vcf_index = "~{output_vcf_prefix}.ann.vcf.idx"
-    }
-}
-
 task GermlineLinkVariants {
     input {
         File input_vcf
         File input_vcf_index
         References references
         String output_vcf_prefix
-        String gridss_docker
+        String docker
         File monitoring_script
         Int preemptible_tries
         Boolean no_address
@@ -1873,24 +1549,25 @@ task GermlineLinkVariants {
 
         bash ~{monitoring_script} | tee monitoring.log >&2 &
 
-        Rscript /opt/gridss/link_breakpoints.R \
+        # assembly-only support gives lower QUAL than GRIDSS AnnotateVariants: --min_qual 300 instead of 350
+        sv_link \
             --input ~{input_vcf} \
-            --fulloutput ~{output_vcf_prefix}_linked.vcf \
+            --fulloutput ~{output_vcf_prefix}_linked.vcf.gz \
             --ref ~{references.ref_fasta} \
-            --scriptdir /opt/gridss/
+            --min_qual 300
     >>>
     runtime {
-        memory: select_first([memory_override, 64]) + " GiB"
+        memory: select_first([memory_override, 6]) + " GiB"
         cpu: 1
         disks: "local-disk " + disk_size + " HDD"
-        docker: gridss_docker
+        docker: docker
         preemptible: preemptible_tries
         noAddress: no_address
     }
     output {
         File monitoring_log = "monitoring.log"
-        File linked_vcf = "~{output_vcf_prefix}_linked.vcf.bgz"
-        File linked_vcf_index = "~{output_vcf_prefix}_linked.vcf.bgz.tbi"
+        File linked_vcf = "~{output_vcf_prefix}_linked.vcf.gz"
+        File linked_vcf_index = "~{output_vcf_prefix}_linked.vcf.gz.tbi"
     }
 }
 
@@ -1961,15 +1638,15 @@ task ConvertVcfFormat {
         File input_vcf_index
         String output_vcf_prefix
         References references
-        String gridss_docker
+        String docker
         File monitoring_script
         Int preemptible_tries
         Boolean no_address
         Int? memory_override
     }
 
-    Int cpu = 8
-    Int mem = select_first([memory_override, 64])
+    Int cpu = 1  # sv_convert is single-threaded
+    Int mem = select_first([memory_override, 6])
 
     Int disk_size = ceil(2*size(input_vcf,"GB") + size(references.ref_fasta,"GB")) + 10
     command <<<
@@ -1977,20 +1654,16 @@ task ConvertVcfFormat {
         
         bash ~{monitoring_script} | tee monitoring.log >&2 &
 
-        Rscript /opt/gridss/convert_vcf_format.R \
+        sv_convert \
             --input_vcf ~{input_vcf} \
-            --output_vcf ~{output_vcf_prefix}.vcf \
-            --reference ~{references.ref_fasta} \
-            --n_jobs ~{cpu}
-        bcftools view -Oz -o ~{output_vcf_prefix}.vcf.gz ~{output_vcf_prefix}.vcf.bgz
-        bcftools index -t ~{output_vcf_prefix}.vcf.gz
-
+            --output_vcf ~{output_vcf_prefix}.vcf.gz \
+            --reference ~{references.ref_fasta}
     >>>
     runtime {
         memory: mem + " GiB"
         cpu: cpu
         disks: "local-disk " + disk_size + " HDD"
-        docker: gridss_docker
+        docker: docker
         preemptible: preemptible_tries
         noAddress: no_address
     }

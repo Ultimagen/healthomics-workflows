@@ -4,11 +4,11 @@
         "optional": true
     },
     "SVPipeline.annotate_variants_cpu_override": {
-        "description": "cpu override for annotate_variants task",
+        "description": "CPUs (parallel annotation processes) of the SvAnnotate task. Default 8",
         "optional": true
     },
     "SVPipeline.annotate_variants_memory_override": {
-        "description": "memory override for annotate_variants task",
+        "description": "memory override (GB) of the SvAnnotate task. Default 2 x CPUs + 8",
         "optional": true
     },
     "SVPipeline.base_file_name": {
@@ -28,7 +28,7 @@
         "optional": false
     },
     "SVPipeline.convert_vcf_format_memory_override": {
-        "description": "memory override for convert_vcf_format task",
+        "description": "memory override (GB) of the ConvertVcfFormat task. Default 6",
         "optional": true
     },
     "SVPipeline.create_assembly_memory_override": {
@@ -52,15 +52,11 @@
         "optional": true
     },
     "SVPipeline.germline_link_variants_memory_override": {
-        "description": "memory override for germline_link_variants task",
+        "description": "memory override (GB) of the GermlineLinkVariants task. Default 6",
         "optional": true
     },
     "SVPipeline.giraffe_parameters": {
         "description": "vg giraffe index files to improve haplotype interpretation using population graphs",
-        "optional": true
-    },
-    "SVPipeline.gridss_metrics_interval": {
-        "description": "Interval for collecting gridss metrics",
         "optional": true
     },
     "SVPipeline.homopolymer_length": {
@@ -140,7 +136,7 @@
         "optional": true
     },
     "SVPipeline.num_shards": {
-        "description": "Relevant for scatter tasks, which are CreateAssembly and gridss.AnnotateVariants",
+        "description": "Relevant for scatter tasks, which are CreateAssembly and MatchReadsToHaplotypes",
         "optional": false
     },
     "SVPipeline.pon_sgl_file": {

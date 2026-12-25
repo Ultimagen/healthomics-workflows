@@ -2,404 +2,124 @@ version 1.0
 import "structs.wdl"
 
 # TASK DEFINITIONS
-task CnmopsGetReadCountsFromBam{
+task BuildCohortCounts {
     input {
-        File input_bam_file
-        File input_bai_file #!UnusedDeclaration
-        File reference_genome
-        File reference_genome_index
-        Int mapq
-        # Either genome_windows (count in predefined intervals, e.g. the cohort's windows)
-        # or ref_seq_names + window_length (bin the genome from the BAM header) must be given
-        File? genome_windows
-        Array[String]? ref_seq_names
-        Int? window_length
-        String base_file_name
-        Boolean save_hdf
+        Array[File] bedgraphs
+        Array[String] sample_names
+        File fasta_index
+        Array[String] chromosomes
+        Int window_length
         String docker
-        Boolean no_address
+        Int cpus = 4
+        Int memory_gb = 16
         File monitoring_script
+        Boolean no_address
         Int preemptible_tries
     }
-
-    Float input_bam_file_size = size(input_bam_file, "GB")
-    Float additional_disk = 100
-    Int disk_size = ceil(input_bam_file_size + input_bam_file_size + size(genome_windows, "GB") + additional_disk)
-    
-    Array[String] ref_seq_names_ = select_first([ref_seq_names, []])
-    Boolean use_ref_seq_names = length(ref_seq_names_) > 0
-
-    String out_bam_filtered='~{base_file_name}.MAPQ~{mapq}.bam'
+    Int disk_size = ceil(size(bedgraphs, "GB") + 20)
     command <<<
         bash ~{monitoring_script} | tee monitoring.log >&2 &
         set -exo pipefail
 
-        samtools view ~{input_bam_file} -O BAM -o ~{out_bam_filtered} -bq ~{mapq} -T ~{reference_genome}
-        samtools index ~{out_bam_filtered}
-
-        Rscript --vanilla  /home/ugbio/src/cnv/cnmops/get_reads_count_from_bam.R \
-            -i ~{out_bam_filtered} \
-            ~{"--intervals " + genome_windows} \
-            ~{true="-refseq" false="" use_ref_seq_names} ~{sep="," ref_seq_names_} \
-            ~{"-wl " + window_length} \
-            -o ~{base_file_name} \
-            ~{true="--save_hdf" false='' save_hdf}
-
-        touch ~{base_file_name}.ReadCounts.hdf5
+        build_cohort_counts \
+            --bedgraphs-list ~{write_lines(bedgraphs)} \
+            --sample-names-list ~{write_lines(sample_names)} \
+            --fasta-index ~{fasta_index} \
+            --chromosomes ~{sep=" " chromosomes} \
+            --window-length ~{window_length} \
+            --threads ~{cpus} \
+            --output cohort.ReadsCount.parquet
     >>>
     runtime {
         preemptible: preemptible_tries
-        memory: "16 GiB"
-        disks: "local-disk " + ceil(disk_size) + " LOCAL"
+        memory: "~{memory_gb} GiB"
+        disks: "local-disk " + disk_size + " HDD"
         docker: docker
         noAddress: no_address
-        cpu: 1
+        cpu: cpus
     }
     output {
-        File out_reads_count="~{base_file_name}.ReadCounts.rds"
-        File out_reads_count_hdf5="~{base_file_name}.ReadCounts.hdf5"
-        String out_sample_name = "~{out_bam_filtered}"
-        File monitoring_log = "monitoring.log"
-
-    }
-}
-
-task ConvertBedGraphToGranges {
-    input{
-        String sample_name
-        Array[File] input_bed_graph
-        File genome_windows
-        File genome_file
-        String docker
-        File monitoring_script
-        Boolean no_address
-        Int preemptible_tries
-    }
-    Int disk_size = ceil(5*size(input_bed_graph,"GB") + size(genome_windows,"GB") + 40)
-    String input_bedGraph_basename = basename(input_bed_graph[0], ".bedGraph")
-    Boolean multiple_bedgraph_files = length(input_bed_graph) > 1
-
-    command <<<
-        bash ~{monitoring_script} > monitoring.log &
-        set -exo pipefail
-
-        for bedgraph in ~{sep=" " input_bed_graph}; 
-        do 
-            file_basename=$(basename $bedgraph)
-            if [[ $bedgraph =~ \.gz$ ]]; 
-            then 
-                gzip -d -c $bedgraph > "$file_basename.bedgraph"; 
-            else
-                cp $bedgraph "$file_basename.bedgraph";
-            fi
-            bedtools map -g ~{genome_file} -a ~{genome_windows} -b "$file_basename.bedgraph" -c 4 -o mean | \
-            awk '{if($4=="."){print $1"\t"$2"\t"$3"\t"0}else{print $1"\t"$2"\t"$3"\t"$4}}' \
-            > "$file_basename.bedgraph.mean";
-        done
-        
-        if ~{multiple_bedgraph_files}
-        then    
-            bedtools unionbedg -i ./*.bedgraph.mean | \
-            awk -v OFS="\t" -F "\t" 'NR>0{sum=0; for(i=4; i<=NF; i++) sum += $i; NF++; $NF=sum } 1' | \
-            awk '{print $1"\t"$2"\t"$3"\t"$NF}' > ~{input_bedGraph_basename}.win.bedGraph
-        else
-            cp "$file_basename.bedgraph.mean" ~{input_bedGraph_basename}.win.bedGraph
-        fi            
-
-        Rscript --vanilla /home/ugbio/src/cnv/cnmops/convert_bedGraph_to_Granges.R \
-        -i ~{input_bedGraph_basename}.win.bedGraph \
-        -sample_name ~{sample_name}
-    >>>
-    runtime {
-        preemptible: preemptible_tries
-        memory: "4 GiB"
-        disks: "local-disk " + ceil(disk_size) + " HDD"
-        docker: docker
-        noAddress: no_address
-        cpu: 2
-    }
-    output {
-        File merged_bedGraph="~{input_bedGraph_basename}.win.bedGraph"
-        File out_RC_Granges="~{sample_name}.ReadCounts.rds"
+        File cohort_reads_count = "cohort.ReadsCount.parquet"
         File monitoring_log = "monitoring.log"
     }
 }
 
-task ExtractGenomeWindows {
+task CallCohortCnvs {
     input {
-        File cohort_reads_count_matrix
-        String docker
-        File monitoring_script
-        Boolean no_address
-        Int preemptible_tries
-    }
-
-    Float cohort_reads_count_matrix_size = size(cohort_reads_count_matrix, "GB")
-    Float additional_disk = 10
-    Int disk_size = ceil(cohort_reads_count_matrix_size + additional_disk)
-
-    command <<<
-        bash ~{monitoring_script} | tee monitoring.log >&2 &
-        set -exo pipefail
-
-        Rscript --vanilla /home/ugbio/src/cnv/cnmops/export_cohort_matrix_to_bed.R \
-            ~{cohort_reads_count_matrix} \
-            --intervals_only
-
-        # Chromosome names, in the order they appear in the cohort
-        cut -f1 intervals.bed | uniq > ref_seq_names.txt
-    >>>
-
-    runtime {
-        preemptible: preemptible_tries
-        memory: "4 GiB"
-        disks: "local-disk " + ceil(disk_size) + " HDD"
-        docker: docker
-        noAddress: no_address
-        cpu: 2
-    }
-
-    output {
-        File genome_windows = "intervals.bed"
-        Array[String] ref_seq_names = read_lines("ref_seq_names.txt")
-        File monitoring_log = "monitoring.log"
-    }
-}
-
-task RebinCohortReadsCount {
-    input {
-        File cohort_reads_count_matrix
-        Int new_window_length
-        String docker
-        File monitoring_script
-        Boolean no_address
-        Int preemptible_tries
-    }
-
-    Float cohort_reads_count_matrix_size = size(cohort_reads_count_matrix, "GB")
-    Float additional_disk = 10
-    Int disk_size = ceil(3 * cohort_reads_count_matrix_size + additional_disk)
-
-    command <<<
-        bash ~{monitoring_script} | tee monitoring.log >&2 &
-        set -exo pipefail
-
-        Rscript --vanilla /home/ugbio/src/cnv/cnmops/rebin_cohort_reads_count.R \
-            --input_cohort_file ~{cohort_reads_count_matrix} \
-            --new_window_length ~{new_window_length} \
-            -o rebinned_cohort_reads_count.rds 
-    >>>
-
-    runtime {
-        preemptible: preemptible_tries
-        memory: "8 GiB"
-        disks: "local-disk " + ceil(disk_size) + " HDD"
-        docker: docker
-        noAddress: no_address
-        cpu: 2
-    }
-
-    output {
-        File rebinned_cohort_reads_count_matrix = "rebinned_cohort_reads_count.rds"
-        File monitoring_log = "monitoring.log"
-    }
-}
-
-task AddCountsToCohortMatrix {
-    input {
-        File sample_reads_count
-        File cohort_reads_count_matrix
-        Boolean save_hdf
-        String docker
-
-        File monitoring_script
-        Boolean no_address
-        Int preemptible_tries
-    }
-
-    Float cohort_reads_count_matrix_size = 3*size(cohort_reads_count_matrix, "GB")
-    Float sample_reads_count_file_size = size(sample_reads_count, "GB")
-    Float additional_disk = 50
-    Int disk_size = ceil(cohort_reads_count_matrix_size + sample_reads_count_file_size + additional_disk)
-
-    command <<<
-        bash ~{monitoring_script} | tee monitoring.log >&2 &
-        set -exo pipefail
-        Rscript --vanilla /home/ugbio/src/cnv/cnmops/merge_reads_count_sample_to_cohort.R \
-            -cohort_rc ~{cohort_reads_count_matrix} \
-            -sample_rc ~{sample_reads_count} \
-            ~{true="--save_hdf" false='' save_hdf}
-    >>>
-    runtime {
-        preemptible: preemptible_tries
-        memory: "32 GiB"
-        disks: "local-disk " + ceil(disk_size) + " HDD"
-        docker: docker
-        noAddress: no_address
-        cpu: 2
-    }
-    output {
-        File merged_cohort_reads_count_matrix="merged_cohort_reads_count.rds"
-        File monitoring_log = "monitoring.log"
-    }
-}
-
-task CreateCohortReadsCountMatrix {
-    input {
-        Array[File] sample_reads_count_files
-        Boolean save_csv
-        Boolean save_hdf
-        String docker
-
-        Int parallel
-        File monitoring_script
-        Boolean no_address
-        Int preemptible_tries
-    }
-
-    Float sample_reads_count_file_size = 2*size(sample_reads_count_files, "GB")
-    Float additional_disk = 10
-    Int disk_size = ceil(sample_reads_count_file_size + additional_disk)
-
-    command <<<
-        bash ~{monitoring_script} | tee monitoring.log >&2 &
-        set -exo pipefail
-        echo "~{sep="\n" sample_reads_count_files}" >> samples_list.txt
-        Rscript --vanilla /home/ugbio/src/cnv/cnmops/create_reads_count_cohort_matrix.R \
-            -samples_read_count_files_list samples_list.txt \
-            ~{true="--save_csv" false='' save_csv} \
-            ~{true="--save_hdf" false='' save_hdf}
-    >>>
-    runtime {
-        preemptible: preemptible_tries
-        memory: "64 GiB"
-        disks: "local-disk " + ceil(disk_size) + " HDD"
-        docker: docker
-        noAddress: no_address
-        cpu: parallel
-    }
-    output {
-        File merged_cohort_reads_count_matrix="merged_cohort_reads_count.rds"
-        File monitoring_log = "monitoring.log"
-    }
-}
-
-task RunCnmops {
-    input {
-        File merged_cohort_reads_count_matrix
+        File cohort_reads_count
         File? ploidy
-        String? chrX_name
-        String? chrY_name
-        Boolean cap_coverage
+        # the sample's per-base depth (several files: their bin means are summed); without it, cohort mode: every
+        # sample of the cohort is called
+        Array[File]? bedgraphs
+        String? sample_name
+        # .fai of the reference of the bedgraphs (required with them): their chromosomes, in their order
+        File? fasta_index
+        Int window_length
+        String chrX_name
+        String chrY_name
         Int min_width_value
-        Boolean save_hdf
-        Boolean save_csv
         Boolean mod_cnv
         String docker
-        File monitoring_script
-        Boolean no_address
-        Int preemptible_tries
-        Int parallel
-    }
-
-    Float merged_cohort_reads_count_matrix_file_size = size(merged_cohort_reads_count_matrix, "GB")
-    Float additional_disk = 25
-    Int disk_size = ceil(merged_cohort_reads_count_matrix_file_size + additional_disk)
-
-    command <<<
-        bash ~{monitoring_script} | tee monitoring.log >&2 &
-        set -exo pipefail
-
-        # use touch for optional output files
-        touch .estimate_gender
-        touch chrX_mean_coverage_distribution.png
-
-        Rscript --vanilla /home/ugbio/src/cnv/cnmops/normalize_reads_count.R \
-             --cohort_reads_count_file ~{merged_cohort_reads_count_matrix} \
-             ~{"--ploidy " + ploidy} \
-             ~{"--chrX_name " + chrX_name} \
-             ~{"--chrY_name " + chrY_name} \
-             ~{true="--cap_coverage" false="" cap_coverage}
-
-        Rscript --vanilla /home/ugbio/src/cnv/cnmops/cnv_calling_using_cnmops.R \
-            -cohort_rc cohort_reads_count.norm.rds \
-            -minWidth ~{min_width_value} \
-            -p ~{parallel} \
-            ~{true="--save_hdf" false='' save_hdf} \
-            ~{true="--save_csv" false='' save_csv} \
-            ~{true="--mod_cnv" false='' mod_cnv}
-
-        touch cohort.cnmops_outputs.hdf5
-    >>>
-    runtime {
-        preemptible: preemptible_tries
-        memory: "32 GiB"
-        disks: "local-disk " + ceil(disk_size) + " HDD"
-        docker: docker
-        noAddress: no_address
-        cpu: parallel
-    }
-    output {
-        File cohort_reads_count_norm = "cohort_reads_count.norm.rds"
-        File cohort_cnvs_int_rds = "cohort.cnmops.resCNMOPS_Int.rds"
-        File cohort_cnvs_csv = "cohort.cnmops.cnvs.csv"
-        File cohort_cnmops_output_hdf5 = "cohort.cnmops_outputs.hdf5"
-        File cohort_estimated_gender = ".estimate_gender"
-        File cohort_mean_chrX_dist = "chrX_mean_coverage_distribution.png"
-        File monitoring_log = "monitoring.log"
-    }
-}
-
-task ExtractNormalizedReadCount {
-    input {
-        File cohort_reads_count_norm
-        Array[String] sample_names
-        String docker
+        Int cpus = 4
+        Int memory_gb = 16
         File monitoring_script
         Boolean no_address
         Int preemptible_tries
     }
-
-    Float cohort_reads_count_norm_file_size = size(cohort_reads_count_norm, "GB")
-    Float additional_disk = 10
-    Int disk_size = ceil(cohort_reads_count_norm_file_size + additional_disk)
-
+    Array[File] bedgraphs_ = select_first([bedgraphs, []])
+    Int disk_size = ceil(size(cohort_reads_count, "GB") + size(bedgraphs_, "GB") + 30)
     command <<<
         bash ~{monitoring_script} | tee monitoring.log >&2 &
         set -exo pipefail
-        for sample_name in ~{sep=" " sample_names}; do
-            Rscript --vanilla /home/ugbio/src/cnv/cnmops/export_cohort_matrix_to_bed.R  \
-                ~{cohort_reads_count_norm} --sample "$sample_name"
-        done
-        Rscript --vanilla  /home/ugbio/src/cnv/cnmops/export_cohort_matrix_to_bed.R  \
-            ~{cohort_reads_count_norm} --mean
+
+        call_cohort_cnvs \
+            --cohort ~{cohort_reads_count} \
+            ~{"--ploidy " + ploidy} \
+            ~{true="--bedgraph" false="" length(bedgraphs_) > 0} ~{sep=" " bedgraphs_} \
+            ~{"--sample-name " + sample_name} \
+            ~{"--fasta-index " + fasta_index} \
+            --window-length ~{window_length} \
+            --chrX-name ~{chrX_name} \
+            --chrY-name ~{chrY_name} \
+            --min-width ~{min_width_value} \
+            ~{true="--mod-cnv" false="--no-mod-cnv" mod_cnv} \
+            --threads ~{cpus} \
+            --out-dir out
+
+        # separate directories: the globs of the normalized and the raw coverage BEDs must not overlap
+        mkdir raw
+        mv out/*.raw.cov.bed raw/
+        mv out/cohort.cov.bed coverage.cohort.bed
     >>>
     runtime {
         preemptible: preemptible_tries
-        memory: "8 GiB"
-        disks: "local-disk " + ceil(disk_size) + " HDD"
+        memory: "~{memory_gb} GiB"
+        disks: "local-disk " + disk_size + " HDD"
         docker: docker
         noAddress: no_address
-        cpu: 2
+        cpu: cpus
     }
     output {
-        Array[File] sample_reads_count_bed = glob("*.cov.bed")
-        File cohort_reads_count_bed = "coverage.cohort.bed"
+        Array[File] sample_cnvs_bed = glob("out/*.cnvs.bed")
+        Array[File] sample_norm_coverage_bed = glob("out/*.cov.bed")
+        Array[File] sample_raw_coverage_bed = glob("raw/*.raw.cov.bed")
+        File cohort_norm_avg_coverage_bed = "coverage.cohort.bed"
         File monitoring_log = "monitoring.log"
     }
 }
 
 task ProcessCnmopsCnvs {
     input {
-        File cohort_cnvs_csv
         Array[String] sample_names
-        Int min_cnv_length
+        # the outputs of CallCohortCnvs, per sample S: S.cnvs.bed, S.cov.bed, S.raw.cov.bed
+        Array[File] sample_cnvs_bed
         Array[File] sample_norm_coverage_file
+        Array[File] sample_raw_coverage_file
         File cohort_norm_avg_coverage_file
+        Int min_cnv_length
         Float? intersection_cutoff
         File? cnv_lcr_file
         File ref_genome_file
-        File germline_coverage_rds
         String docker
         Boolean skip_figure_generation
         File monitoring_script
@@ -407,74 +127,61 @@ task ProcessCnmopsCnvs {
         Int preemptible_tries
     }
 
-    Float cohort_cnvs_csv_file_size = size(cohort_cnvs_csv, "GB")
-    Float ref_genome_file_size = size(ref_genome_file, "GB")
-    Float additional_disk = 25
-    Int disk_size = ceil(cohort_cnvs_csv_file_size + ref_genome_file_size + additional_disk)
-    
+    Int disk_size = ceil(size(sample_norm_coverage_file, "GB") + size(sample_raw_coverage_file, "GB") + 25)
+
     command <<<
         set -xeo pipefail
 
         bash ~{monitoring_script} | tee monitoring.log >&2 &
 
-        for f in ~{sep=' ' sample_norm_coverage_file}; do
-            echo $f >> filelist.txt
-        done
-
-        #write all samples coverage to bed files
-        Rscript --vanilla  /home/ugbio/src/cnv/cnmops/export_cohort_matrix_to_bed.R  ~{germline_coverage_rds}
-        #get samples CNVs
+        # the file of the list with the given basename
+        find_file() {
+            while read -r f; do
+                if [[ "$(basename "$f")" == "$2" ]]; then echo "$f"; return; fi
+            done < "$1"
+        }
 
         for sample_name in ~{sep=" " sample_names}
-        do 
-            if grep -q "$sample_name" ~{cohort_cnvs_csv};
-                then grep "$sample_name" ~{cohort_cnvs_csv} > $sample_name.cnvs.csv ;
-                awk -F "," '{print $1"\t"$2-1"\t"$3"\t"$NF}' $sample_name.cnvs.csv > $sample_name.cnvs.bed;
-
-                ## looking for the depth file that matches the sample
-                while read -r line; do
-                    bn=$(basename "$line" .cov.bed)
-                    if [[ "$bn" == "$sample_name" ]]; then
-                        desired_file="$line"
-                        break
-                    fi
-                done < filelist.txt
-                
-                echo "$sample_name coverage file: $desired_file" >&2
+        do
+            cnvs_bed=$(find_file ~{write_lines(sample_cnvs_bed)} "$sample_name.cnvs.bed")
+            if [[ -s "$cnvs_bed" ]]; then
+                norm_cov=$(find_file ~{write_lines(sample_norm_coverage_file)} "$sample_name.cov.bed")
+                raw_cov=$(find_file ~{write_lines(sample_raw_coverage_file)} "$sample_name.raw.cov.bed")
+                echo "$sample_name coverage files: $norm_cov $raw_cov" >&2
+                cp "$cnvs_bed" "$sample_name.cnvs.bed"
                 #convert bed file to vcf
                 process_cnvs \
                     --sample_name "$sample_name" \
-                    --input_bed_file $sample_name.cnvs.bed \
+                    --input_bed_file "$sample_name.cnvs.bed" \
                     --min_cnv_length ~{min_cnv_length} \
                     --out_directory . \
-                    --sample_norm_coverage_file "$desired_file" \
+                    --sample_norm_coverage_file "$norm_cov" \
                     --cohort_avg_coverage_file ~{cohort_norm_avg_coverage_file} \
                     --fasta_index_file ~{ref_genome_file} \
                     ~{"--cnv_lcr_file " + cnv_lcr_file} \
                     ~{"--intersection_cutoff " + intersection_cutoff}
 
-                bcftools view -i "INFO/SVTYPE='DEL'" $sample_name.cnvs.annotate.vcf.gz | \
+                bcftools view -i "INFO/SVTYPE='DEL'" "$sample_name".cnvs.annotate.vcf.gz | \
                 bcftools query -f '%CHROM\t%POS0\t%INFO/END\t%INFO;FILTER=%FILTER\n' - > "$sample_name".DEL.bed
-                
-                bcftools view -i "INFO/SVTYPE='DUP'" $sample_name.cnvs.annotate.vcf.gz | \
+
+                bcftools view -i "INFO/SVTYPE='DUP'" "$sample_name".cnvs.annotate.vcf.gz | \
                 bcftools query -f '%CHROM\t%POS0\t%INFO/END\t%INFO;FILTER=%FILTER\n' - > "$sample_name".DUP.bed
-                
+
                 #generate figure for each sample
                 if ~{skip_figure_generation}; then
-                    echo "skip figure generation"; 
+                    echo "skip figure generation";
                 else
-                    cut -f1-3,5 $sample_name.cov.bed > $sample_name.cov.for_plot.bed
+                    cut -f1-3,5 "$raw_cov" > "$sample_name".cov.for_plot.bed
                     plot_cnv_results \
-                        --germline_coverage $sample_name.cov.for_plot.bed \
-                        --duplication_cnv_calls $sample_name.DUP.bed \
-                        --deletion_cnv_calls $sample_name.DEL.bed \
-                        --sample_name $sample_name \
+                        --germline_coverage "$sample_name".cov.for_plot.bed \
+                        --duplication_cnv_calls "$sample_name".DUP.bed \
+                        --deletion_cnv_calls "$sample_name".DEL.bed \
+                        --sample_name "$sample_name" \
                         --out_directory CNV_figures \
                         --vcf-like
                 fi
-
-            else 
-                echo "$sample_name not found in ~{cohort_cnvs_csv}"
+            else
+                echo "$sample_name: no CNV calls"
             fi
         done
 
@@ -488,7 +195,6 @@ task ProcessCnmopsCnvs {
         cpu: 4
     }
     output {
-        Array[File] csvs = glob("*.csv")
         Array[File] sample_cnvs_vcf = glob("*.cnvs.annotate.vcf.gz")
         Array[File] sample_cnvs_vcf_index = glob("*.cnvs.annotate.vcf.gz.tbi")
         Array[File] coverage_plot = glob("*/*.CNV.coverage.jpeg")
@@ -731,14 +437,16 @@ task CnvVcfToBed {
         set -xeo pipefail
         bash ~{monitoring_script} | tee monitoring.log >&2 &
 
-        # %END is INFO/END, or POS for breakends without END (BND, CTX), giving them 1 bp intervals.
-        # Note: from bcftools 1.22 %END is derived from SVLEN instead, which shifts CNV and INS ends
+        # The BED end is taken from INFO/END. Breakends have no END (BND, CTX), so bcftools prints "." and awk
+        # replaces it with POS: a 1 bp interval. bcftools' %END is not used because from bcftools 1.22 it is
+        # computed from SVLEN, which gives CNV ends 1 bp larger than END.
         if bcftools view -h ~{input_cnv_vcf} | grep -q '^##FORMAT=<ID=CN,'; then
-            query_format='%CHROM\t%POS0\t%END\t%INFO;FILTER=%FILTER;CN=[%CN]\n'
+            query_format='%CHROM\t%POS0\t%INFO/END\t%INFO;FILTER=%FILTER;CN=[%CN]\n'
         else
-            query_format='%CHROM\t%POS0\t%END\t%INFO;FILTER=%FILTER\n'
+            query_format='%CHROM\t%POS0\t%INFO/END\t%INFO;FILTER=%FILTER\n'
         fi
-        bcftools query -f "${query_format}" ~{input_cnv_vcf} > ~{base_file_name}.cnv.bed
+        bcftools query -f "${query_format}" ~{input_cnv_vcf} | \
+            awk 'BEGIN { FS = OFS = "\t" } $3 == "." { $3 = $2 + 1 } { print }' > ~{base_file_name}.cnv.bed
     >>>
     runtime {
         preemptible: preemptible_tries

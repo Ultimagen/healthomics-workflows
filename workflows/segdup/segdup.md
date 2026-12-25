@@ -153,6 +153,16 @@ Processes segmental duplications in the genome by collapsing all copies on a sin
         <i>Array[Int]? </i> &mdash;
          GQ bins to use instead of a fixed resolution (overrides gq_resolution) <br />
 </p>
+<p name="SegDupAnalysis.DV.gvcf_disable_blocking_override">
+        <b>SegDupAnalysis.DV.gvcf_disable_blocking_override</b><br />
+        <i>Boolean? </i> &mdash;
+         Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false <br />
+</p>
+<p name="SegDupAnalysis.DV.hcr_gq_threshold_override">
+        <b>SegDupAnalysis.DV.hcr_gq_threshold_override</b><br />
+        <i>Int? </i> &mdash;
+         Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20) <br />
+</p>
 <p name="SegDupAnalysis.DV.output_realignment">
         <b>SegDupAnalysis.DV.output_realignment</b><br />
         <i>Boolean </i> &mdash;
@@ -221,17 +231,17 @@ Processes segmental duplications in the genome by collapsing all copies on a sin
 <p name="SegDupAnalysis.DV.sex_chromosomes">
         <b>SegDupAnalysis.DV.sex_chromosomes</b><br />
         <i>Array[String] </i> &mdash;
-         Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references. <br />
+         Sex chromosome names to exclude from autosomal ploidy baseline and to convert to haploid outside the PARs for XY samples. Defaults support chr-prefixed and non-prefixed human references. <br />
 </p>
 <p name="SegDupAnalysis.DV.strong_call_threshold">
         <b>SegDupAnalysis.DV.strong_call_threshold</b><br />
         <i>Float </i> &mdash;
-         call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result. <br />
+         call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result. <br />
 </p>
 <p name="SegDupAnalysis.DV.ensemble_size">
         <b>SegDupAnalysis.DV.ensemble_size</b><br />
         <i>Int </i> &mdash;
-         Second-pass GPU ensemble k when model_is_gpu_ensemble is true, otherwise number of local subpasses. Values <= 1 disable second-pass inference; values >= 2 enable it. <br />
+         Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses. <br />
 </p>
 <p name="SegDupAnalysis.DV.ensemble_reference_rows">
         <b>SegDupAnalysis.DV.ensemble_reference_rows</b><br />
@@ -364,6 +374,11 @@ Processes segmental duplications in the genome by collapsing all copies on a sin
         <b>SegDupAnalysis.DV.ref_hapl</b><br />
         <i>File? </i> &mdash;
          Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
+</p>
+<p name="SegDupAnalysis.DV.model_serialized_second_pass">
+        <b>SegDupAnalysis.DV.model_serialized_second_pass</b><br />
+        <i>File? </i> &mdash;
+         Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2. <br />
 </p>
 <p name="SegDupAnalysis.DV.roh_blacklist_override">
         <b>SegDupAnalysis.DV.roh_blacklist_override</b><br />

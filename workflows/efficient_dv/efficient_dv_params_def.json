@@ -104,7 +104,7 @@
         "optional": true
     },
     "EfficientDV.ensemble_size": {
-        "description": "Second-pass GPU ensemble k when model_is_gpu_ensemble is true, otherwise number of local subpasses. Values <= 1 disable second-pass inference; values >= 2 enable it.",
+        "description": "Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses.",
         "optional": true
     },
     "EfficientDV.germline_vcf": {
@@ -117,6 +117,10 @@
     },
     "EfficientDV.gq_resolution_override": {
         "description": "Override for gq resolution (default: 5)",
+        "optional": true
+    },
+    "EfficientDV.gvcf_disable_blocking_override": {
+        "description": "Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false",
         "optional": true
     },
     "EfficientDV.h_indel_allele_frequency_ratio": {
@@ -143,6 +147,10 @@
         "description": "Any variant with QUAL < hard_qual_filter will be discarded from the VCF file",
         "optional": true
     },
+    "EfficientDV.hcr_gq_threshold_override": {
+        "description": "Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20)",
+        "optional": true
+    },
     "EfficientDV.include_reference_in_haplotypes": {
         "description": "Include the reference sequence in the sampled haplotypes",
         "optional": true
@@ -165,6 +173,10 @@
     },
     "EfficientDV.log_make_examples_progress": {
         "description": "Cause make_examples to output detailed progress information (for debugging)",
+        "optional": true
+    },
+    "EfficientDV.make_examples_image_encoding": {
+        "description": "Pileup image encoding written by make_examples: compact (lossless, smaller and faster) or raw. Optional, default compact. call_variants reads both",
         "optional": true
     },
     "EfficientDV.make_gvcf": {
@@ -231,16 +243,16 @@
         "description": "Minimal snp variant quality in order to be labeled as PASS",
         "optional": true
     },
-    "EfficientDV.model_is_gpu_ensemble": {
-        "description": "Use a dynamic ensemble_k ONNX model for both passes: call_variants freezes first-pass k to 1 and second-pass k to ensemble_size. Leave false for ordinary models to retain local second-pass subpasses.",
-        "optional": true
-    },
     "EfficientDV.model_onnx": {
-        "description": "ONNX model used to build a TensorRT inference engine. Required unless model_serialized is supplied.",
+        "description": "ONNX model used to build the TensorRT engine. Required unless model_serialized is supplied (and, if ensemble_size >= 2, unless model_serialized_second_pass is). Ensemble mode is derived from it.",
         "optional": true
     },
     "EfficientDV.model_serialized": {
-        "description": "Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass; GPU ensemble second-pass inference still requires model_onnx.",
+        "description": "Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the second pass.",
+        "optional": true
+    },
+    "EfficientDV.model_serialized_second_pass": {
+        "description": "Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2.",
         "optional": true
     },
     "EfficientDV.monitoring_script_input": {
@@ -356,7 +368,7 @@
         "optional": true
     },
     "EfficientDV.sex_chromosomes": {
-        "description": "Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references.",
+        "description": "Sex chromosome names to exclude from autosomal ploidy baseline and to convert to haploid outside the PARs for XY samples. Defaults support chr-prefixed and non-prefixed human references.",
         "optional": true
     },
     "EfficientDV.show_bg_fields": {
@@ -372,7 +384,7 @@
         "optional": true
     },
     "EfficientDV.strong_call_threshold": {
-        "description": "call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
+        "description": "call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
         "optional": true
     },
     "EfficientDV.trim_soft_clips": {

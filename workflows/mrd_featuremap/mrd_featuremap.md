@@ -227,10 +227,10 @@ This pipeline describes step #3, the intersection and MRD data analysis, once #1
         <i>Boolean </i> &mdash;
          Run mosdepth with --fast-mode: CIGAR deletions are counted as covered and mate overlaps twice; default true <br />
 </p>
-<p name="MRDFeatureMap.ExtractCoverageOverVcfFiles.per_base_bedgraph">
-        <b>MRDFeatureMap.ExtractCoverageOverVcfFiles.per_base_bedgraph</b><br />
+<p name="MRDFeatureMap.ExtractCoverageOverVcfFiles.keep_per_base">
+        <b>MRDFeatureMap.ExtractCoverageOverVcfFiles.keep_per_base</b><br />
         <i>Boolean </i> &mdash;
-         Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false <br />
+         Output mosdepth's per-base depth (per_base_depth, e.g. for cn.mops); needs no_per_base false. Default false: the per-base file is deleted <br />
 </p>
 
 ### Optional reference files

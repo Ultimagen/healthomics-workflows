@@ -18,14 +18,14 @@ workflow Globals {
   GlobalVariables glob ={
         "ubuntu_docker": "ubuntu:focal",
         "broad_gatk_docker": "broadinstitute/gatk:4.6.0.0",
-        "ug_call_variants_docker": "ultimagenomics/ncv:5.0.0",
-        "ug_make_examples_docker": "ultimagenomics/make_examples:3.6.2",
+        "ug_call_variants_docker": "ultimagenomics/ncv:5.1.0",
+        "ug_make_examples_docker": "ultimagenomics/make_examples:3.7.0",
         "bcftools_docker": "staphb/bcftools:1.19",
         "monitoring_script": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh",
         "segdup_docker": "ultimagenomics/parascopy:1.4.0_afc280c",
-        "ugbio_core_docker": "ultimagenomics/ugbio_core:1.36.0",
-        "ugbio_cnv_docker": "ultimagenomics/ugbio_cnv:1.36.1",
-        "ugbio_filtering_docker": "ultimagenomics/ugbio_filtering:1.36.0",
+        "ugbio_core_docker": "ultimagenomics/ugbio_core:1.37.0",
+        "ugbio_cnv_docker": "ultimagenomics/ugbio_cnv:1.37.0",
+        "ugbio_filtering_docker": "ultimagenomics/ugbio_filtering:1.37.0",
         "ug_vg_docker": "ultimagenomics/vg:master_8aa31bb-bfx"
 }
 }

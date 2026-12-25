@@ -64,7 +64,7 @@ import "tasks/general_tasks.wdl" as UGGeneralTasks
 
 workflow SingleCell {
     input {
-        String pipeline_version = "1.38.1" # !UnusedDeclaration
+        String pipeline_version = "1.39.0" # !UnusedDeclaration
 
         File input_file
         String base_file_name
@@ -104,14 +104,16 @@ workflow SingleCell {
 
         #@wv not(" " in base_file_name or "#" in base_file_name or ',' in base_file_name or 'sample' in base_file_name)
         #@wv suffix(input_file) in {".bam", ".cram"}
-        #@wv defined(trimmer_parameters) and not 'formats_description' in trimmer_parameters -> 'format' in trimmer_parameters
+        #@wv defined(trimmer_parameters) and not 'formats_description' in trimmer_parameters and not 'profile' in trimmer_parameters -> 'format' in trimmer_parameters
+        #@wv defined(trimmer_parameters) and 'profile' in trimmer_parameters -> not('failure_read_group' in trimmer_parameters) and not('format' in trimmer_parameters)
 
         #@wv 'trim' in steps or 'align' in steps or 'sort' in steps -> (steps['trim'] or steps['align'] or steps['sort'])
         #@wv reference_genome in {"hg38"}
         
         # Trimmer checks
         #@wv 'trim' in steps and steps['trim'] -> defined(trimmer_parameters)
-        #@wv defined(trimmer_parameters) and not 'formats_description' in trimmer_parameters -> 'format' in trimmer_parameters
+        #@wv defined(trimmer_parameters) and not 'formats_description' in trimmer_parameters and not 'profile' in trimmer_parameters -> 'format' in trimmer_parameters
+        #@wv defined(trimmer_parameters) and 'profile' in trimmer_parameters -> not('failure_read_group' in trimmer_parameters) and not('format' in trimmer_parameters)
         ##@wv 'formats_description' in trimmer_parameters -> not('local_formats_description' in trimmer_parameters)
         ##@wv 'local_formats_description' in trimmer_parameters -> not('formats_description' in trimmer_parameters)
 

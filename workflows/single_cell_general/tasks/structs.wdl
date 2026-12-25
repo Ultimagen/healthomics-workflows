@@ -127,6 +127,10 @@ struct TrimmerParameters {
   File? formats_description         # optional formtas.json file. If not provided, the default trimmer formats will be used (https://github.com/Ultimagen/trimmer/blob/master/formats/formats.json)
   Array[File]? additional_format_files        # Additional format files to be used by trimmer.
   File? ini_file                      # ini file to be used by trimmer.
+  String? profile                   # trimmer profile: either "<label>" (applied to all read groups, passed as --profile default,<label>) or "<read group>,<label>".
+                                    # A profile defines its own failure fields and failure-code tag, so --failure-code-tag is not added and failure_read_group must not be set.
+  Array[File]? profile_files        # Profile JSON files. Copied to their own directory (trimmer/profiles), separate from the format files.
+  Array[String]? profile_variables  # name=value pairs passed as --variable, for profiles that use ${variable} (e.g. histogram-path).
   String? local_formats_description # path to description file stored in the docker, default is /trimmer/formats/formats.json
   String? untrimmed_reads_action    # either "" (do nothing), "filter" (mark in sam flag) or "discard"
   String? format                    # format name to be used, as defined in the formats.json file

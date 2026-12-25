@@ -8,10 +8,12 @@
     ],
     "EfficientDV.num_shards": 50,
     "EfficientDV.make_gvcf": true,
+    "EfficientDV.gvcf_disable_blocking_override": false,
     "EfficientDV.recalibrate_vaf": false,
     "EfficientDV.is_somatic": false,
     "EfficientDV.run_roh": true,
     "EfficientDV.single_strand_filter": true,
+    "EfficientDV.make_examples_image_encoding": "compact",
     "EfficientDV.min_fraction_single_strand_non_snps": 0.15,
     "EfficientDV.reference_genome": "hg38",
     "EfficientDV.preemptible_tries": 2,
@@ -26,6 +28,7 @@
         "Y"
     ],
     "EfficientDV.run_ploidy_estimation": true,
+    "EfficientDV.keep_duplicates": true,
     "EfficientDV.model_onnx": "s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/germline/wgs/v1.9/ultima-usb4-amp_pcrfree-germline-model-v1.9.ckpt-420000.batch1500.onnx",
     "EfficientDV.min_variant_quality_hmer_indels": 5,
     "EfficientDV.min_variant_quality_exome_hmer_indels": 7,
@@ -34,7 +37,6 @@
     "EfficientDV.optimal_coverages": [
         50
     ],
-    "EfficientDV.keep_duplicates": true,
     "EfficientDV.add_ins_size_channel": true,
     "EfficientDV.cloud_provider_override": "aws",
     "EfficientDV.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh"

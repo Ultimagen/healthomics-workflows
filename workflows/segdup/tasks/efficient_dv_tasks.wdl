@@ -38,6 +38,7 @@ task UGMakeExamples{
     Float p_error = 0
     Int gq_resolution = 5
     Array[Int]? gq_bins
+    Boolean gvcf_disable_blocking = false
     Boolean prioritize_alt_supporting_reads    
     Array[Int] optimal_coverages
     Boolean cap_at_optimal_coverage
@@ -46,6 +47,10 @@ task UGMakeExamples{
     Boolean single_strand_filter = false
     Boolean keep_duplicates = true
     Boolean add_ins_size_channel = true
+    # Pileup image encoding: "compact" (lossless UG compact v1, image/encoded_ug_compact_v1) or "raw" (image/encoded).
+    # "compact" needs a make_examples image with --image-encoding and a call_variants (ncv) that reads compact images.
+    # A caller whose consumer can't read compact images (e.g. training) must set "raw".
+    String image_encoding = "compact"
     String? extra_args
     Boolean log_progress = false
     Boolean count_candidates_with_dvtools = false
@@ -97,7 +102,12 @@ task UGMakeExamples{
   Float shard_region_fraction_of_genome = shard_region_length / genome_length
   Int realigned_bam_size = if output_realignment then
                            7 * ceil(size(cram_files, "GB") / total_number_of_shards) else 0
-  Int expected_output_size = ceil(expected_genome_wide_output_size * shard_region_fraction_of_genome + realigned_bam_size)
+  # Base-pair-resolution gVCF writes one gvcf record per position instead of reference blocks,
+  # so the gvcf tfrecords scale with the shard length.
+  Float gvcf_disable_blocking_bytes_per_position = 50
+  Int gvcf_disable_blocking_size = if (make_gvcf && gvcf_disable_blocking) then
+                                ceil(shard_region_length * gvcf_disable_blocking_bytes_per_position / 1000000000) else 0
+  Int expected_output_size = ceil(expected_genome_wide_output_size * shard_region_fraction_of_genome + realigned_bam_size + gvcf_disable_blocking_size)
   Int inputs_size =  ceil(size(cram_files, "GB") / total_number_of_shards + size(references.ref_fasta, "GB"))
 
   Float c_i = 1.3  # inputs safety factor
@@ -217,6 +227,9 @@ task UGMakeExamples{
       else
         gvcf_extra_args="$gq_resolution_str"
       fi
+      if ~{gvcf_disable_blocking}; then
+        gvcf_extra_args="$gvcf_extra_args --gvcf-bp-resolution"
+      fi
     else
       gvcf_extra_args=""
     fi
@@ -260,6 +273,7 @@ task UGMakeExamples{
         ~{true="--single-strand-filter" false="" single_strand_filter} \
         ~{true="--keep-duplicates" false="" keep_duplicates} \
         ~{true="--add-ins-size-channel" false="" add_ins_size_channel} \
+        ~{if image_encoding != "raw" then "--image-encoding " + image_encoding else ""} \
         ~{extra_args} \
         ~{true="--progress" false="" log_progress} \
         ~{if defined(germline_vcf) then "--region-haplotypes-vcf ~{germline_vcf}" else ""} \
@@ -335,9 +349,11 @@ task UGMakeExamples{
 task UGCallVariants{
   input{
     Array[File] examples
+    # Model sources. ensemble_size >= 2 needs model_onnx (the model type is derived from it) or
+    # model_serialized_second_pass (the second-pass engine, which implies a GPU-ensemble model).
     File? model_onnx
-    File? model_serialized
-    Boolean model_is_gpu_ensemble = false
+    File? model_serialized                # first-pass TensorRT engine
+    File? model_serialized_second_pass    # GPU-ensemble second-pass engine (k = ensemble_size)
     String docker
     Int call_variants_uncompr_buf_size_gb
     # AWS HealthOmics GPU fallback list. Must have exactly 3 entries — the WDL
@@ -368,25 +384,15 @@ task UGCallVariants{
     Array[Int] sample_heights  # Height of each sample (e.g., [100,100] or [100])
   }
 
-  File inference_model = select_first([model_serialized, model_onnx])
-  String model_file_name = if defined(model_serialized) then "input.trt" else "input.onnx"
-  Boolean gpu_second_pass = model_is_gpu_ensemble && ensemble_size >= 2
-  Int disk_size = ceil(1.05*size(examples, 'GB') + size(inference_model, 'GB') + (if gpu_second_pass && defined(model_serialized) then size(model_onnx, 'GB') else 0) + 20)
+  Int disk_size = ceil(1.05*size(examples, 'GB') + size(model_onnx, 'GB') + size(model_serialized, 'GB') + size(model_serialized_second_pass, 'GB') + 20)
   Int extra_mem = select_first([call_variants_extra_mem, 16])
   Int mem = num_threads * call_variants_uncompr_buf_size_gb + extra_mem
   Int builder_optimization_level = select_first([optimization_level, if is_somatic then 5 else 1])
-  String second_pass_bands = if length(sample_heights) == 1 then "0/" + sample_heights[0] + "/" + reference_rows else "0/" + sample_heights[0] + "/" + reference_rows + ",1/" + sample_heights[1] + "/" + reference_rows
-  String second_pass_model = if defined(model_serialized) then "model/input.onnx" else "use-first-pass-model"
-  String second_pass_ensemble_args = if gpu_second_pass then "--second-pass-model " + second_pass_model + " --second-pass-model-ensemble-k " + ensemble_size + " --second-pass-input-mode normalized_minus1_1" else "--second-pass-subpasses " + ensemble_size + " --second-pass-shuffle --second-pass-reference-lines " + reference_rows + " --second-pass-bands " + second_pass_bands
-  String second_pass_args = if ensemble_size >= 2 then "--second-pass-threshold " + strong_call_threshold + " " + second_pass_ensemble_args + " --second-pass-always-replace" else ""
-  
+
   command <<<
     set -eo pipefail
 
-    if ~{gpu_second_pass} && ! ~{defined(model_onnx)}; then
-      echo "ERROR: GPU ensemble second-pass inference requires model_onnx, even when model_serialized is supplied." >&2
-      exit 1
-    fi
+    # The ensemble logic (validation, mode derivation, call_variants arguments) lives in the ncv image's call_variants_run.
 
     if [ "~{length(gpu_tier_order)}" != "3" ]; then
       echo "ERROR: gpu_tier_order must have exactly 3 entries (got ~{length(gpu_tier_order)}); pad by repeating a tier to force single-tier behavior." >&2
@@ -400,12 +406,6 @@ task UGCallVariants{
 
     nvidia-smi --query-gpu=timestamp,name,driver_version,temperature.gpu,utilization.gpu,utilization.memory,memory.used,memory.total,memory.free --format=csv -l 10 2>&1 | tee ./nvidia-smi.log >&2 &
 
-    mkdir -p model
-    cp "~{inference_model}" "model/~{model_file_name}"
-    if ~{gpu_second_pass && defined(model_serialized)}; then
-      cp "~{model_onnx}" model/input.onnx
-    fi
-
     cp ~{write_lines(examples)} examples.txt
 
     export NCV_TRT_BUILDER_OPTIMIZATION_LEVEL=~{builder_optimization_level}
@@ -413,17 +413,23 @@ task UGCallVariants{
     export NCV_BATCHES_PER_BUFFER=2
 
     ulimit -c 0
-    call_variants \
-      ~{if defined(model_serialized) then "--serialized-engine" else "--model"} "model/~{model_file_name}" \
-      ~{if defined(model_serialized) then "" else "--first-pass-input-mode normalized_minus1_1"} \
-      -T @examples.txt \
+    # Writes ensemble_mode.log (off|local|gpu) and logs ENSEMBLE_MODE=... to stderr (captured in call_variants.log).
+    call_variants_run call \
+      ~{"--model-onnx \"" + model_onnx + "\""} \
+      ~{"--model-serialized \"" + model_serialized + "\""} \
+      ~{"--model-serialized-second-pass \"" + model_serialized_second_pass + "\""} \
+      --ensemble-size ~{ensemble_size} \
+      --strong-call-threshold ~{strong_call_threshold} \
+      --reference-rows ~{reference_rows} \
+      --sample-heights ~{sep="," sample_heights} \
+      --examples-list examples.txt \
+      -- \
       -o . \
       -n ~{num_threads} \
       --gpus ~{num_gpus} \
       --fp16 \
       --tfrecord-graph-capture \
       --tfrecord-graph-warmup 5 \
-      ~{second_pass_args} \
       2>&1 | tee call_variants.log
 
     num_candidates_val=$(grep -E 'Final processing summary:.*candidates=[0-9]+' call_variants.log | sed -E 's/.*candidates=([0-9]+).*/\1/') \
@@ -452,6 +458,7 @@ output {
     File monitoring_log = "monitoring.log"
     File nvidia_smi_log = "nvidia-smi.log"
     File log = "call_variants.log"
+    String ensemble_mode = read_string("ensemble_mode.log")
     Array[File] output_records = glob('*_cvo.gz')
     Array[File] num_candidates = glob("num_candidates_*")
     Int num_candidates_as_int = read_int("nc.txt")
@@ -472,6 +479,8 @@ task UGSerializeONNX {
     Int call_variants_uncompr_buf_size_gb
     Int? call_variants_extra_mem
     Int? optimization_level
+    # >= 2 also builds the GPU-ensemble second-pass engine (k = ensemble_size) when the model has an 'ensemble_k' input
+    Int ensemble_size = 0
     Boolean no_address = true
   }
 
@@ -485,30 +494,16 @@ task UGSerializeONNX {
     bash ~{monitoring_script} | tee monitoring.log >&2 &
     nvidia-smi --query-gpu=timestamp,name,driver_version,temperature.gpu,utilization.gpu,utilization.memory,memory.used,memory.total,memory.free --format=csv -l 10 2>&1 | tee ./nvidia-smi.log >&2 &
 
-    mkdir model
-    cp "~{model_onnx}" model/input.onnx
     export NCV_TRT_BUILDER_OPTIMIZATION_LEVEL=~{builder_optimization_level}
     export NCV_TRT_WORKSPACE_BYTES=2147483648
 
-    call_variants \
-      --model model/input.onnx \
-      --first-pass-input-mode normalized_minus1_1 \
-      --serialize-only \
-      --fp16 \
+    # First-pass engine -> <base>.trt; for a GPU-ensemble model (ONNX 'ensemble_k' input) and ensemble_size >= 2 also the
+    # second-pass engine (k = ensemble_size) -> <base>.second_pass.trt. Logic lives in the ncv image's call_variants_run.
+    call_variants_run serialize \
+      --model-onnx ~{model_onnx} \
+      --base-name ~{base_file_name} \
       --gpus ~{num_gpus} \
-      2>&1 | tee call_variants.log
-
-    shopt -s nullglob
-    set -- model/*.trt
-    if [[ "$#" -ne 1 ]]; then
-      echo "ERROR: expected exactly one serialized TensorRT engine" >&2
-      exit 1
-    fi
-    if [[ ! -s "$1" ]]; then
-      echo "ERROR: serialized TensorRT engine is empty" >&2
-      exit 1
-    fi
-    mv "$1" "~{base_file_name}.trt"
+      --ensemble-size ~{ensemble_size}
   >>>
 
   runtime {
@@ -526,6 +521,8 @@ task UGSerializeONNX {
   output {
     File nvidia_smi_log = "nvidia-smi.log"
     File output_model_serialized = "~{base_file_name}.trt"
+    # glob: the file exists only for GPU-ensemble models, and HealthOmics rejects a missing non-glob output
+    Array[File] output_model_serialized_second_pass = glob("~{base_file_name}.second_pass.trt")
     File log = "call_variants.log"
   }
 }
@@ -553,6 +550,8 @@ task UGPostProcessing{
     Int qual_filter
     Array[File]? gvcf_records
     Boolean make_gvcf
+    Boolean gvcf_disable_blocking = false
+    Int hcr_gq_threshold = 20
     Boolean recalibrate_vaf
     Boolean is_somatic
     Int min_variant_quality_hmer_indels
@@ -567,7 +566,8 @@ task UGPostProcessing{
     Int disk_size = ceil(48 * size(called_records, "GB") +
                          size(ref, "GB") +
                          (if defined(dbsnp) then size(dbsnp, "GB") else 0) +
-                         (if make_gvcf then size(select_first([gvcf_records]), "GB") else 0) +
+                         # gvcf records input; base-pair-resolution gvcf also needs room for the much larger g.vcf.gz output
+                         (if make_gvcf then (if gvcf_disable_blocking then 3 else 1) * size(select_first([gvcf_records]), "GB") else 0) +
                          4 + (if make_gvcf then 5 else 0)) +
                          ceil(size(background_cram_files, "GB")) +
                          ceil(size(cram_files, "GB")) +
@@ -578,7 +578,7 @@ task UGPostProcessing{
 
   Int indel_threshold_for_recalibration = 30000
 
-  String gvcf_args = if make_gvcf then "--gvcf_outfile ~{output_prefix}.g.vcf.gz --nonvariant_site_tfrecord_path @gvcf_records.txt --hcr_bed_file ~{output_prefix}.hcr.bed " else ""
+  String gvcf_args = if make_gvcf then "--gvcf_outfile ~{output_prefix}.g.vcf.gz --nonvariant_site_tfrecord_path @gvcf_records.txt --hcr_bed_file ~{output_prefix}.hcr.bed --hcr_gq_threshold ~{hcr_gq_threshold} " else ""
   Array[File] gvcf_records_not_opt = select_first([gvcf_records, []])
   Array[File] empty_array_of_files = []
   Array[File] annotation_intervals_or_empty = select_first([annotation_intervals, empty_array_of_files])

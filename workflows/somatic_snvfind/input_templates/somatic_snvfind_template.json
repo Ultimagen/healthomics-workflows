@@ -46,7 +46,7 @@
                 "s3://ultimagen-workflow-resources-us-east-1/somatic_featuremap/Pa_46_Buffycoat.Lb_744.runs_021145_021151_cov30.model_fold_2.json"
             ]
         },
-        "SomaticSNVfind.xgb_model": "s3://ultimagen-workflow-resources-us-east-1/somatic_snvfind/somatic_snvfind.xgb_model.UGSB4v1.21_FreshFrozen.json",
+        "SomaticSNVfind.xgb_model": "s3://ultimagen-workflow-resources-us-east-1/somatic_snvfind/somatic_snvfind.xgb_model.UGSB4v1.22_FreshFrozen.json",
         "SomaticSNVfind.xgb_proba_threshold": 0.95
     },
     "FFPE-xGen_vs_BuffyCoat-native": {
@@ -66,7 +66,7 @@
                 "s3://ultimagen-workflow-resources-us-east-1/somatic_snvfind/Pa_46_Buffycoat.Lb_744.runs_021145_021151_cov30.model_fold_2.json"
             ]
         },
-        "SomaticSNVfind.xgb_model": "s3://ultimagen-workflow-resources-us-east-1/somatic_snvfind/sfm.xgb_model.FFPEV1.9.json",
+        "SomaticSNVfind.xgb_model": "s3://ultimagen-workflow-resources-us-east-1/somatic_snvfind/somatic_snvfind.xgb_model.FFPEV1.11.json",
         "SomaticSNVfind.xgb_proba_threshold": 0.8
     },
     "SomaticSNVfind.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh"

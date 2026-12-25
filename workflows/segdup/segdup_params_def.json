@@ -76,7 +76,7 @@
         "optional": true
     },
     "SegDupAnalysis.DV.ensemble_size": {
-        "description": "Second-pass GPU ensemble k when model_is_gpu_ensemble is true, otherwise number of local subpasses. Values <= 1 disable second-pass inference; values >= 2 enable it.",
+        "description": "Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses.",
         "optional": true
     },
     "SegDupAnalysis.DV.germline_vcf": {
@@ -89,6 +89,10 @@
     },
     "SegDupAnalysis.DV.gq_resolution_override": {
         "description": "Override for gq resolution (default: 5)",
+        "optional": true
+    },
+    "SegDupAnalysis.DV.gvcf_disable_blocking_override": {
+        "description": "Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false",
         "optional": true
     },
     "SegDupAnalysis.DV.h_indel_allele_frequency_ratio": {
@@ -115,6 +119,10 @@
         "description": "Any variant with QUAL < hard_qual_filter will be discarded from the VCF file",
         "optional": true
     },
+    "SegDupAnalysis.DV.hcr_gq_threshold_override": {
+        "description": "Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20)",
+        "optional": true
+    },
     "SegDupAnalysis.DV.include_reference_in_haplotypes": {
         "description": "Include the reference sequence in the sampled haplotypes",
         "optional": true
@@ -129,6 +137,10 @@
     },
     "SegDupAnalysis.DV.log_make_examples_progress": {
         "description": "Cause make_examples to output detailed progress information (for debugging)",
+        "optional": true
+    },
+    "SegDupAnalysis.DV.make_examples_image_encoding": {
+        "description": "Pileup image encoding written by make_examples: compact (lossless, smaller and faster) or raw. Optional, default compact. call_variants reads both",
         "optional": true
     },
     "SegDupAnalysis.DV.max_reads_per_partition": {
@@ -171,8 +183,8 @@
         "description": "Minimal snp variant quality in order to be labeled as PASS",
         "optional": true
     },
-    "SegDupAnalysis.DV.model_is_gpu_ensemble": {
-        "description": "Use a dynamic ensemble_k ONNX model for both passes: call_variants freezes first-pass k to 1 and second-pass k to ensemble_size. Leave false for ordinary models to retain local second-pass subpasses.",
+    "SegDupAnalysis.DV.model_serialized_second_pass": {
+        "description": "Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2.",
         "optional": true
     },
     "SegDupAnalysis.DV.no_address_override": {
@@ -256,7 +268,7 @@
         "optional": true
     },
     "SegDupAnalysis.DV.sex_chromosomes": {
-        "description": "Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references.",
+        "description": "Sex chromosome names to exclude from autosomal ploidy baseline and to convert to haploid outside the PARs for XY samples. Defaults support chr-prefixed and non-prefixed human references.",
         "optional": true
     },
     "SegDupAnalysis.DV.show_bg_fields": {
@@ -268,7 +280,7 @@
         "optional": true
     },
     "SegDupAnalysis.DV.strong_call_threshold": {
-        "description": "call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
+        "description": "call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
         "optional": true
     },
     "SegDupAnalysis.DV.trim_soft_clips": {

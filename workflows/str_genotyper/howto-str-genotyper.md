@@ -41,7 +41,7 @@ The STR Genotyper workflow performs Short Tandem Repeat (STR) genotyping on whol
 ### Docker Image
 
 ```
-337532070941.dkr.ecr.us-east-1.amazonaws.com/str_genotyper:1.2.1
+337532070941.dkr.ecr.us-east-1.amazonaws.com/str_genotyper:1.2.2
 ```
 
 ### Hardware Requirements
@@ -97,15 +97,12 @@ The variant catalog is a JSON file containing an array of STR locus definitions.
 ]
 ```
 
-### Per-Locus Haploid Override
+### Haploid Loci
 
-The `Haploid` field allows specifying haploid mode on a per-locus basis:
+By default every locus is diploid. Two inputs make loci haploid (one allele), in this order of precedence:
 
-- If a locus has `"Haploid": true`, it will be treated as haploid regardless of the global `haploid` parameter
-- If a locus has `"Haploid": false`, it will be treated as diploid regardless of the global `haploid` parameter
-- If a locus has no `Haploid` field, the global `haploid` parameter setting is used (default: diploid)
-
-This enables mixed haploid/diploid calling in a single run, useful for male samples where X chromosome loci (e.g., FMR1) should be called as haploid while autosomal loci remain diploid.
+1. **The catalog `Haploid` field.** `"Haploid": true` makes the locus haploid and `"Haploid": false` keeps it diploid, whatever the karyotype.
+2. **The sample's karyotype.** With an `XY` karyotype, a locus is haploid when every one of its reference regions is on a `sex_chromosomes` chromosome and overlaps none of the genome's PAR regions. Every other karyotype, `UNDETERMINED` included, keeps all loci diploid. Give the karyotype with `karyotype`, or set `run_ploidy_estimation` to estimate it from a small sample of the CRAM (`estimate_ploidy --sex-only`, with the genome's chrY low-confidence regions excluded).
 
 ## Workflow Steps
 
@@ -131,18 +128,18 @@ The STR genotyper is available as a WDL workflow (`str_genotyper.wdl`). Create a
     "STRGenotyper.spanning_flank_bases": 5,
     "STRGenotyper.min_mapping_quality": 1,
     "STRGenotyper.threads": 2,
-    "STRGenotyper.haploid": false,
-    "STRGenotyper.paired_end": false,
+    "STRGenotyper.is_paired_end": false,
     "STRGenotyper.pcr_artefact_test": true,
     "STRGenotyper.pcr_artefact_rate": 0.02,
     "STRGenotyper.pcr_artefact_pvalue": 0.01,
     "STRGenotyper.report_micro_alleles": false,
     "STRGenotyper.micro_allele_consensus_ratio": 0.8,
-    "STRGenotyper.micro_allele_min_reads": 10
+    "STRGenotyper.micro_allele_min_reads": 10,
+    "STRGenotyper.run_ploidy_estimation": true
 }
 ```
 
-For **paired-end** data set `"STRGenotyper.paired_end": true` (or use the `PE`
+For **paired-end** data set `"STRGenotyper.is_paired_end": true` (or use the `PE`
 use case): the two mates of a fragment are reconciled into one genotyping value.
 The per-allele **PCR-artefact filter** (`pcr_artefact_test`) is on by default for
 diploid calling and removes spurious short alleles; set it to `false` to disable.
@@ -182,14 +179,16 @@ python -m alignment_str_len_caller.main \
 | threads | 2 | Number of threads for parallel processing |
 | output_detailed_csv | true | Whether to output detailed per-read CSV file. Set to false for large catalogs to reduce I/O |
 | output_summary_csv | true | Whether to output summary per-locus CSV file. Set to false for large catalogs to reduce I/O |
-| haploid | false | Enable haploid mode: report single allele instead of diploid pairs. Use for X/Y chromosomes in males or haploid organisms |
-| paired_end | false | Enable paired-end mode: reconcile the two mates of each fragment into one genotyping value (spanning mate wins) and recover mate-anchored reads. Use for paired-end data |
+| is_paired_end | false | Enable paired-end mode: reconcile the two mates of each fragment into one genotyping value (spanning mate wins) and recover mate-anchored reads. Use for paired-end data |
 | pcr_artefact_test | true | Per-allele PCR-artefact filter (diploid): drop candidate alleles shorter than the major allele whose support is noise-like, then genotype survivors. Long/expansion alleles are never pruned. No-op for haploid loci |
 | pcr_artefact_rate | 0.02 | Per-read PCR-artefact (noise) rate for the artefact filter, 0 < rate < 1. Only used when `pcr_artefact_test` is true |
 | pcr_artefact_pvalue | 0.01 | Significance threshold for the artefact filter, 0 < pvalue < 1. Only used when `pcr_artefact_test` is true |
 | report_micro_alleles | false | Report micro-alleles (e.g. `15.3`) for haploid loci when a partial-repeat insertion is present. `REPCN` stays the integer floor; the decimal appears in `GT` and a new `RCMA` field. No-op for diploid loci. See [Micro-Alleles](#micro-alleles-haploid-loci) |
 | micro_allele_consensus_ratio | 0.8 | Minimum fraction of supporting spanning reads required to report a micro-allele decimal. Only used when `report_micro_alleles` is true |
 | micro_allele_min_reads | 10 | Minimum number of spanning reads supporting the consensus tract length required to report a micro-allele. Guards against low-coverage indel artifacts. Only used when `report_micro_alleles` is true |
+| karyotype | none | Sample karyotype (`XX`, `XY`, `X0`, `XXY`, `XYY`, `XXX`, `XXXY`, `UNDETERMINED`). Only `XY` makes loci haploid: those on `sex_chromosomes` outside the PAR regions. Overrides `run_ploidy_estimation`. See [Haploid Loci](#haploid-loci) |
+| run_ploidy_estimation | false | Estimate the karyotype from the CRAM when `karyotype` is not given. Without either, every locus is diploid |
+| sex_chromosomes | `["chrX", "chrY", "X", "Y"]` | Sex chromosome names for ploidy estimation and haploid calling |
 
 ## Micro-Alleles (Haploid Loci)
 
@@ -210,6 +209,7 @@ The workflow generates the following output files:
 | `{sample}_genotypes.bed` | BED | Final genotype calls for visualization in genome browsers (IGV, UCSC) |
 | `{sample}_genotypes.vcf.gz` | VCF | Final genotype calls with per-allele support counts (ADSP, ADFL) |
 | `{sample}_genotypes.vcf.gz.tbi` | TBI | Tabix index for the VCF file |
+| `{sample}.ploidy_report.txt` | TXT | Ploidy report with the estimated karyotype (only when `run_ploidy_estimation` ran) |
 
 > **Note:** For large variant catalogs, the detailed and summary CSV files can be very large and time-consuming to write. Set `output_detailed_csv` and/or `output_summary_csv` to `false` to skip generating these files and improve performance.
 

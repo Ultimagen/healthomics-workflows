@@ -6,8 +6,8 @@ The steps of the pipeline are as following:
 -Create an assembly file out of the cram files
 -Run UA alingnment on that
 -Choose which of the alignments (original or UA) are the best
-Assign reads to the haplotypes\-Run gridss.IdentifyVariants and gridss.AnnotateVariants
--Run R script / GRIPSS for filtering and linkage the variants
+Assign reads to the haplotypes\-Run gridss.IdentifyVariants and ugbio_sv sv_annotate
+-Run ugbio_sv sv_link (germline) / GRIPSS (somatic) for filtering and linkage the variants
 
 <b>When Running in AWS HealthOmics this pipeline should run with [dynamic storage](https://docs.omics.ai/products/workbench/engines/parameters/aws-healthomics#storage_type-dynamic-or-static)</b>
 
@@ -72,7 +72,7 @@ Assign reads to the haplotypes\-Run gridss.IdentifyVariants and gridss.AnnotateV
 <p name="SVPipeline.num_shards">
         <b>SVPipeline.num_shards</b><br />
         <i>Int </i> &mdash;
-         Relevant for scatter tasks, which are CreateAssembly and gridss.AnnotateVariants <br />
+         Relevant for scatter tasks, which are CreateAssembly and MatchReadsToHaplotypes <br />
 </p>
 
 ### Optional inputs
@@ -142,11 +142,6 @@ Assign reads to the haplotypes\-Run gridss.IdentifyVariants and gridss.AnnotateV
         <b>SVPipeline.prefilter_query</b><br />
         <i>String? &mdash; Default: None</i><br />
         Expression (in bcftools view format) to filter the variants before annotation
-</p>
-<p name="SVPipeline.gridss_metrics_interval">
-        <b>SVPipeline.gridss_metrics_interval</b><br />
-        <i>String? &mdash; Default: None</i><br />
-        Interval for collecting gridss metrics
 </p>
 <p name="SVPipeline.pon_sgl_file">
         <b>SVPipeline.pon_sgl_file</b><br />
@@ -234,22 +229,22 @@ Assign reads to the haplotypes\-Run gridss.IdentifyVariants and gridss.AnnotateV
 <p name="SVPipeline.annotate_variants_cpu_override">
         <b>SVPipeline.annotate_variants_cpu_override</b><br />
         <i>Int? &mdash; Default: None</i><br />
-         cpu override for annotate_variants task
+         CPUs (parallel annotation processes) of the SvAnnotate task. Default 8
 </p>
 <p name="SVPipeline.annotate_variants_memory_override">
         <b>SVPipeline.annotate_variants_memory_override</b><br />
         <i>Int? &mdash; Default: None</i><br />
-         memory override for annotate_variants task
+         memory override (GB) of the SvAnnotate task. Default 2 x CPUs + 8
 </p>
 <p name="SVPipeline.convert_vcf_format_memory_override">
         <b>SVPipeline.convert_vcf_format_memory_override</b><br />
         <i>Int? &mdash; Default: None</i><br />
-         memory override for convert_vcf_format task
+         memory override (GB) of the ConvertVcfFormat task. Default 6
 </p>
 <p name="SVPipeline.germline_link_variants_memory_override">
         <b>SVPipeline.germline_link_variants_memory_override</b><br />
         <i>Int? &mdash; Default: None</i><br />
-         memory override for germline_link_variants task
+         memory override (GB) of the GermlineLinkVariants task. Default 6
 </p>
 <p name="SVPipeline.scatter_intervals_break">
         <b>SVPipeline.scatter_intervals_break</b><br />

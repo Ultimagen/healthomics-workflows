@@ -43,15 +43,15 @@ The Efficient DV analysis pipeline is split into two docker images:
 
 1. `make_examples` docker - contains binaries for the make_examples and post_process steps. Can be found in:
 ```
-us-central1-docker.pkg.dev/ganymede-331016/ultimagen/make_examples:3.6.2
+us-central1-docker.pkg.dev/ganymede-331016/ultimagen/make_examples:3.7.0
 or
-ultimagenomics/make_examples:3.6.2
+ultimagenomics/make_examples:3.7.0
 ```
 2. `call_variants` docker - contains the binaries for the call_variants step. Can be found in:
 ```
-us-central1-docker.pkg.dev/ganymede-331016/ultimagen/ncv:5.0.0
+us-central1-docker.pkg.dev/ganymede-331016/ultimagen/ncv:5.1.0
 or
-ultimagenomics/ncv:5.0.0
+ultimagenomics/ncv:5.1.0
 ```
 
 The make_examples and post_process steps are run on a single CPU. make_examples requires up to 2 GB of memory for each thread. post_process requires 8 GB of memory and runs on a single thread.
@@ -254,16 +254,18 @@ QUAL < 10 and VARIANT_TYPE=='snp' and not vc.isFiltered()
 Calling somatic variants from UGSB5 data, with tumor and matched normal samples at a coverage of about 60-120x. The same model is used for both single-end and paired-end UGSB5 data. The modifications required to use this application are:
 1. Change the model of call_variants to:
 ```
-s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/somatic/wgs/fresh-frozen/matched_normal/v1.7/ultimagen-somatic-ugsb5-fresh-frozen-wgs-model-v1.7.onnx
+s3://ultimagen-workflow-resources-us-east-1/deepvariant/model/somatic/wgs/fresh-frozen/matched_normal/v1.9/ultimagen-somatic-ugsb5-fresh-frozen-wgs-model-v1.9.onnx
 ```
 2. Add the following arguments to the make_examples step. The model requires these channels, together with `--add-ins-size-channel`:
 ```
   --channels hmer_deletion_quality,hmer_insertion_quality,non_hmer_insertion_quality,soft_clips \
-  --optimal-coverages '150;150' \
+  --optimal-coverages '100;100' \
   --median-coverage <tumor_median_coverage> \
   --background-median-coverage <background_median_coverage>
 ```
-3. All other parameters, and the post-processing and filtering, are the same as in WGS somatic calling above. The model was evaluated on reads aligned to GRCh38 GIAB v3 with the hs38d1 decoy; for that reference, use the matching calling regions interval list:
+3. Remove `--keep-duplicates` from the make_examples step. The model was trained on images without duplicate-marked reads.
+4. Use the `make_examples` docker version listed [above](#dockers-and-hardware-requirements) or newer. In earlier versions the `soft_clips` channel uses a different encoding that is not compatible with this model.
+5. All other parameters, and the post-processing and filtering, are the same as in WGS somatic calling above. The model was evaluated on reads aligned to GRCh38 GIAB v3 with the hs38d1 decoy; for that reference, use the matching calling regions interval list:
 ```
 s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/wgs_calling_regions.hg38_no_cytoBandIdeo_acen.interval_list
 ```

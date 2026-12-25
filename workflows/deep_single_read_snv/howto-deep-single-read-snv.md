@@ -50,6 +50,8 @@ Two configuration files control the feature representation and are shared across
 - `channel_registry` (`channel_registry.json`) — selects and orders the tensor channels.
 - `vocab_config` (`vocab.json`) — the base/attribute token vocabularies.
 
+The ppmSeq registries use the ppmSeq strand tags (`st`/`et` and the derived mixed flag). The `ppmseq+` use case uses its own channel registry, `s3://ultimagen-workflow-resources-us-east-1/deep_single_read_snv/conf/channel_registry_ppmseq_plus_v1.json`, and warm-starts from `s3://ultimagen-workflow-resources-us-east-1/deep_single_read_snv/models/ppmseq_plus_v1.0.0.ckpt`, a model trained from pooled ppmSeq+ cfdna samples. Non-ppmSeq libraries (use case `Standard-WG`) do not carry these tags, so that use case uses `channel_registry_standard_wg.json` (no `st`/`et`/mixed channels), a feature list without ppmSeq tags, and no pretrained checkpoint (the model is trained from scratch).
+
 ### Training set and labels
 Labels are assigned when reads are turned into tensors:
 - **Positive (label 1)** — reads from randomly selected bases matching the reference genome (the "true" set).
@@ -183,7 +185,7 @@ Naming convention: curly braces denote WDL variable names (e.g. `{input_cram_bam
 | `lr_scheduler` | `cosine` or `onecycle` | `cosine` |
 | `use_amp` | mixed-precision training | true |
 | `deterministic` | reproducible training + inference run-to-run (see [Reproducibility](#reproducibility)); deterministic kernels + no cuDNN autotuning + single GPU, keeps TF32/AMP for speed. Optional | false |
-| `pretrained_checkpoint` | optional `.ckpt` for warm-start fine-tuning | ramp_ppmseq baseline |
+| `pretrained_checkpoint` | optional `.ckpt` for warm-start fine-tuning | ramp_ppmseq baseline (`ppmseq+`: `ppmseq_plus_v1.0.0.ckpt`; `Standard-WG`: none, trained from scratch) |
 | `gpu_count` | GPUs for training tasks | 1 |
 | `training_gpu_count` | GPUs for training (default `gpu_count`; set 1 to avoid `/dev/shm` issues) | 1 |
 | `gpu_type` | GPU type (default `nvidia-tesla-t4`) | `nvidia-tesla-a10g` |
@@ -191,7 +193,7 @@ Naming convention: curly braces denote WDL variable names (e.g. `{input_cram_bam
 | `low_qual_threshold` | SNVQ threshold for the PASS filter | 40.0 |
 | `dnn_merge_chunk_size` | max prediction rows per `DNNMergeAndAnnotate` chunk (memory tuning; lower it to shrink per-chunk footprint). Optional | 2500000 |
 | `dnn_merge_max_parallel_chunks` | max chunks processed concurrently in `DNNMergeAndAnnotate` (memory tuning; lower it to cap concurrent memory). Optional | 4 |
-| `channel_registry` | channel selection/order config (`channel_registry.json`) | see template |
+| `channel_registry` | channel selection/order config (`channel_registry.json`); must only reference tags present in the CRAM/FeatureMap | see template (`ppmseq+`: `channel_registry_ppmseq_plus_v1.json`; `Standard-WG`: `channel_registry_standard_wg.json`, no ppmSeq `st`/`et`/mixed channels) |
 | `vocab_config` | token vocabulary config (`vocab.json`) | see template |
 | `tensorizer` | per-read channel builder for the sharded path: `rust` (default) or `python` | `rust` |
 | `num_train_tensorize_intervals` | genomic intervals the **training** pos/neg tensorize scatters over (decoupled from the inference tensorize grid, which reuses the snvfind shard BEDs). Training is memory-light (bounded by the downsampled selection), so a coarse grid avoids the per-task overhead of a fine one; coverage-identical, so the cache is bit-identical regardless of count. | 25 |
@@ -200,6 +202,7 @@ Naming convention: curly braces denote WDL variable names (e.g. `{input_cram_bam
 
 Other params:
 - `{featuremap_params}` (`FeatureMapParams`) — `snvfind` parameters (min mapping quality, padding, score limits, tags to copy, bed file, read filters, random-sample generation, etc.). Recommended values are set per use case in the template.
+  - `ppmseq+` uses `padding_size: 2` (other use cases: 5) and its own read-filter file, `s3://ultimagen-workflow-resources-us-east-1/single_read_snv/create_featuremap_read_filters_ppmseq_plus_v1.json`. It is the default `create_featuremap_read_filters.json` with three looser quality filters: `EDIST < 15` (default `< 10`), `X_HMER_ALT < 13` and `X_HMER_REF < 13` (default `< 7`). The DNN scores these reads well, so more true SNVs reach high SNVQ (higher recall at SNVQ 60).
 - `{single_read_snv_params}` (`SingleReadSNVParams`) — training-set preparation (train-set sizes, sampling overhead, `num_CV_folds`, max coverage factor, max VAF for FP).
 - `{features}` (`Array[String]`) — feature list used in the QC report's quality plots.
 - `{random_sample_trinuc_freq}` (`File?`) — optional CSV/TSV trinucleotide frequencies for the random sample.
@@ -390,4 +393,4 @@ The pipeline uses the following docker images, referenced by their globals varia
 
 | Template file | Description |
 |---|---|
-| `wdls/input_templates/deep_single_read_snv_template.json` | The DeepSingleReadSNV input template. Provides top-level defaults (annotation files, DNN params, scatter config, field names) plus the `ramp_ppmseq` use-case block, which sets the `ramp_ppmseq`-specific `single_read_snv_params`, `featuremap_params`, `deep_srsnv_params`, and `features`. |
+| `wdls/input_templates/deep_single_read_snv_template.json` | The DeepSingleReadSNV input template. Provides top-level defaults (annotation files, DNN params, scatter config, field names) plus the `ramp_ppmseq` and `ppmseq+` use-case blocks, which set the use-case-specific `single_read_snv_params`, `featuremap_params`, `deep_srsnv_params`, and `features`. |

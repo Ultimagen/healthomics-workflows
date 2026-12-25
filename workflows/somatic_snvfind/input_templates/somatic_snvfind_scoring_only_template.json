@@ -6,11 +6,11 @@
     "SomaticSNVfind.num_shards": 100,
     "SomaticSNVfind.scatter_intervals_break": 10000000,
     "FreshFrozen-native_vs_BuffyCoat-native": {
-        "SomaticSNVfind.xgb_model": "s3://ultimagen-workflow-resources-us-east-1/somatic_snvfind/somatic_snvfind.xgb_model.UGSB4v1.21_FreshFrozen.json",
+        "SomaticSNVfind.xgb_model": "s3://ultimagen-workflow-resources-us-east-1/somatic_snvfind/somatic_snvfind.xgb_model.UGSB4v1.22_FreshFrozen.json",
         "SomaticSNVfind.xgb_proba_threshold": 0.95
     },
     "FFPE-xGen_vs_BuffyCoat-native": {
-        "SomaticSNVfind.xgb_model": "s3://ultimagen-workflow-resources-us-east-1/somatic_snvfind/sfm.xgb_model.FFPEV1.9.json",
+        "SomaticSNVfind.xgb_model": "s3://ultimagen-workflow-resources-us-east-1/somatic_snvfind/somatic_snvfind.xgb_model.FFPEV1.11.json",
         "SomaticSNVfind.xgb_proba_threshold": 0.8
     },
     "SomaticSNVfind.monitoring_script_input": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh"

@@ -1,5 +1,5 @@
 # GermlinePipeline
-Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel calling with EfficientDV, CNV, structural variant, short tandem repeat, HLA, pharmacogenomics and segmental duplication analysis. Every stage is switched by its own run_* flag, all of which default to true.
+Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel calling with EfficientDV (whole genome, plus mitochondrial calling on chrM), CNV, structural variant, short tandem repeat, HLA, pharmacogenomics and segmental duplication analysis. Every stage is switched by its own run_* flag, all of which default to true.
 
 ## Inputs
 
@@ -29,7 +29,7 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.base_file_name">
         <b>GermlinePipeline.base_file_name</b><br />
         <i>String </i> &mdash;
-         (shared: VariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Prefix for name of all output files <br />
+         (shared: VariantCalling, MitoVariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Prefix for name of all output files <br />
 </p>
 
 ### Optional inputs
@@ -54,11 +54,6 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.giraffe_parameters</b><br />
         <i>GiraffeParameters? &mdash; Default: None</i><br />
         vg giraffe index files to improve haplotype interpretation using population graphs
-</p>
-<p name="GermlinePipeline.gridss_metrics_interval">
-        <b>GermlinePipeline.gridss_metrics_interval</b><br />
-        <i>String? &mdash; Default: None</i><br />
-        Interval for collecting gridss metrics
 </p>
 <p name="GermlinePipeline.homopolymer_length">
         <b>GermlinePipeline.homopolymer_length</b><br />
@@ -148,7 +143,7 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.sv_num_shards">
         <b>GermlinePipeline.sv_num_shards</b><br />
         <i>Int? &mdash; Default: None</i><br />
-        (SV) Relevant for scatter tasks, which are CreateAssembly and gridss.AnnotateVariants
+        (SV) Relevant for scatter tasks, which are CreateAssembly and MatchReadsToHaplotypes
 </p>
 <p name="GermlinePipeline.symbolic_vcf_format">
         <b>GermlinePipeline.symbolic_vcf_format</b><br />
@@ -175,12 +170,12 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.monitoring_script_input">
         <b>GermlinePipeline.monitoring_script_input</b><br />
         <i>File? </i> &mdash;
-         (shared: VariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Monitoring script override for AWS HealthOmics workflow templates multi-region support <br />
+         (shared: VariantCalling, MitoVariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Monitoring script override for AWS HealthOmics workflow templates multi-region support <br />
 </p>
 <p name="GermlinePipeline.cloud_provider_override">
         <b>GermlinePipeline.cloud_provider_override</b><br />
         <i>String? </i> &mdash;
-         (shared: VariantCalling, CNV, SV, HLA, PGx, SegDup) cloud_provider_override <br />
+         (shared: VariantCalling, MitoVariantCalling, CNV, SV, HLA, PGx, SegDup) cloud_provider_override <br />
 </p>
 <p name="GermlinePipeline.background_cram_files">
         <b>GermlinePipeline.background_cram_files</b><br />
@@ -192,6 +187,16 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Array[File] </i> &mdash;
          Background (normal sample) cram index files for somatic calling <br />
 </p>
+<p name="GermlinePipeline.mt_background_cram_files">
+        <b>GermlinePipeline.mt_background_cram_files</b><br />
+        <i>Array[File] </i> &mdash;
+         (MitoVariantCalling) Background (normal sample) cram files for somatic calling <br />
+</p>
+<p name="GermlinePipeline.mt_background_cram_index_files">
+        <b>GermlinePipeline.mt_background_cram_index_files</b><br />
+        <i>Array[File] </i> &mdash;
+         (MitoVariantCalling) Background (normal sample) cram index files for somatic calling <br />
+</p>
 <p name="GermlinePipeline.cnv_create_md5_checksum_outputs">
         <b>GermlinePipeline.cnv_create_md5_checksum_outputs</b><br />
         <i>Boolean </i> &mdash;
@@ -200,7 +205,7 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.cohort_reads_count_matrix_override">
         <b>GermlinePipeline.cohort_reads_count_matrix_override</b><br />
         <i>File? </i> &mdash;
-         cn.mops cohort reads count matrix (rds) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort <br />
+         cn.mops cohort reads count matrix (parquet, ugbio_cnv build_cohort_counts) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort <br />
 </p>
 <p name="GermlinePipeline.depth_annotation_override">
         <b>GermlinePipeline.depth_annotation_override</b><br />
@@ -232,10 +237,10 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Boolean </i> &mdash;
          (SV) Create md5 checksum for requested output files <br />
 </p>
-<p name="GermlinePipeline.haploid">
-        <b>GermlinePipeline.haploid</b><br />
-        <i>Boolean </i> &mdash;
-         Enable haploid mode: report single allele instead of diploid pairs. Use for X/Y chromosomes in males or haploid organisms. <br />
+<p name="GermlinePipeline.karyotype">
+        <b>GermlinePipeline.karyotype</b><br />
+        <i>String? </i> &mdash;
+         Sample karyotype (XX, XY, X0, XXY, XYY, XXX, XXXY or UNDETERMINED). Only XY makes loci haploid: those on sex_chromosomes outside the genome's PAR regions. Overrides run_ploidy_estimation. <br />
 </p>
 <p name="GermlinePipeline.max_repeat">
         <b>GermlinePipeline.max_repeat</b><br />
@@ -266,11 +271,6 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.output_summary_csv</b><br />
         <i>Boolean </i> &mdash;
          Whether to output summary per-locus CSV file. Set to false for large catalogs to reduce I/O. <br />
-</p>
-<p name="GermlinePipeline.paired_end">
-        <b>GermlinePipeline.paired_end</b><br />
-        <i>Boolean </i> &mdash;
-         Enable paired-end mode: reconcile the two mates of each fragment into a single genotyping value (spanning mate wins; else longer estimate) and recover mate-anchored reads. Use for paired-end data. Default: off (single-end). <br />
 </p>
 <p name="GermlinePipeline.pcr_artefact_pvalue">
         <b>GermlinePipeline.pcr_artefact_pvalue</b><br />
@@ -347,30 +347,15 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Boolean? </i> &mdash;
          If true, convert interval_list files to BED format in addition to interval_list format <br />
 </p>
-<p name="GermlinePipeline.CNV.CnmopsCNVCalling.input_bam_file">
-        <b>GermlinePipeline.CNV.CnmopsCNVCalling.input_bam_file</b><br />
-        <i>File? </i> &mdash;
-         Input sample BAM/CRAM file. one of the `input_bam_file`, `input_sample_reads_count` or `bed_graph` must be set <br />
+<p name="GermlinePipeline.MitoVariantCalling.ScatterIntervalList.convert_to_bed">
+        <b>GermlinePipeline.MitoVariantCalling.ScatterIntervalList.convert_to_bed</b><br />
+        <i>Boolean? </i> &mdash;
+         If true, convert interval_list files to BED format in addition to interval_list format <br />
 </p>
-<p name="GermlinePipeline.CNV.CnmopsCNVCalling.input_bam_file_index">
-        <b>GermlinePipeline.CNV.CnmopsCNVCalling.input_bam_file_index</b><br />
-        <i>File? </i> &mdash;
-         Input sample BAI/CRAI index file <br />
-</p>
-<p name="GermlinePipeline.CNV.CnmopsCNVCalling.input_sample_reads_count">
-        <b>GermlinePipeline.CNV.CnmopsCNVCalling.input_sample_reads_count</b><br />
-        <i>File? </i> &mdash;
-         Inputs sample windowed coverage stored as GenomicRanges object in rds file. can be calculated using cn.mops::getReadCountsFromBAM R function.  one of the `input_bam_file`, `input_sample_reads_count` or `bed_graph` must be set <br />
-</p>
-<p name="GermlinePipeline.CNV.CnmopsCNVCalling.SingleSampleReadsCount.ref_seq_names">
-        <b>GermlinePipeline.CNV.CnmopsCNVCalling.SingleSampleReadsCount.ref_seq_names</b><br />
-        <i>Array[String]? </i> &mdash;
-         Chromosome names for which reads counts will be calculated. Mutually exclusive with genome_windows <br />
-</p>
-<p name="GermlinePipeline.CNV.CnmopsCNVCalling.SingleSampleReadsCount.window_length">
-        <b>GermlinePipeline.CNV.CnmopsCNVCalling.SingleSampleReadsCount.window_length</b><br />
-        <i>Int? </i> &mdash;
-         Window lenght for which reads counts will be calculated for. Mutually exclusive with genome_windows <br />
+<p name="GermlinePipeline.CNV.CnmopsCNVCalling.bed_graph">
+        <b>GermlinePipeline.CNV.CnmopsCNVCalling.bed_graph</b><br />
+        <i>Array[File]? </i> &mdash;
+         Previously calculated input bedGraph files holding the coverage per base (outputs with the sequencing data); several files: their window means are summed. one of the `input_bam_file` or `bed_graph` must be set <br />
 </p>
 <p name="GermlinePipeline.SV.ScatterIntervalList.convert_to_bed">
         <b>GermlinePipeline.SV.ScatterIntervalList.convert_to_bed</b><br />
@@ -404,6 +389,11 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Boolean </i> &mdash;
          Run SNV/indel variant calling (EfficientDV). Needs a CRAM with real coverage: EfficientDV aborts when the measured median coverage is 0 <br />
 </p>
+<p name="GermlinePipeline.run_mito_variant_calling">
+        <b>GermlinePipeline.run_mito_variant_calling</b><br />
+        <i>Boolean </i> &mdash;
+         Run mitochondrial (chrM) SNV/indel calling: a second EfficientDV run with the Mitochondria germline use case, restricted to chrM. The whole-genome calling intervals exclude chrM <br />
+</p>
 <p name="GermlinePipeline.run_cnv">
         <b>GermlinePipeline.run_cnv</b><br />
         <i>Boolean </i> &mdash;
@@ -434,10 +424,20 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Boolean </i> &mdash;
          Run segmental duplication analysis (parascopy/LPA) <br />
 </p>
+<p name="GermlinePipeline.run_ploidy_estimation">
+        <b>GermlinePipeline.run_ploidy_estimation</b><br />
+        <i>Boolean </i> &mdash;
+         Run ploidy estimation: VCF-based in VariantCalling (chrX/Y haploid conversion) and CRAM-based (sex only) in STR (XY: chrX/chrY loci outside the PARs called haploid). Default: false; enabled by germline use cases. <br />
+</p>
+<p name="GermlinePipeline.sex_chromosomes">
+        <b>GermlinePipeline.sex_chromosomes</b><br />
+        <i>Array[String] </i> &mdash;
+         Sex chromosome names for ploidy estimation (VariantCalling, STR) and STR haploid calling. Defaults support chr-prefixed and non-prefixed human references. <br />
+</p>
 <p name="GermlinePipeline.is_paired_end">
         <b>GermlinePipeline.is_paired_end</b><br />
         <i>Boolean </i> &mdash;
-         Input reads are paired-end: read-pair scoring in SV haplotype rematching and discordant-pair CNV candidates <br />
+         Input reads are paired-end: read-pair scoring in SV haplotype rematching, discordant-pair CNV candidates and STR paired-end genotyping <br />
 </p>
 <p name="GermlinePipeline.active_areas_min_base_quality">
         <b>GermlinePipeline.active_areas_min_base_quality</b><br />
@@ -487,7 +487,7 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.dv_ensemble_size">
         <b>GermlinePipeline.dv_ensemble_size</b><br />
         <i>Int </i> &mdash;
-         (VariantCalling) Second-pass GPU ensemble k when model_is_gpu_ensemble is true, otherwise number of local subpasses. Values <= 1 disable second-pass inference; values >= 2 enable it. <br />
+         (VariantCalling) Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses. <br />
 </p>
 <p name="GermlinePipeline.dv_max_reads_per_partition">
         <b>GermlinePipeline.dv_max_reads_per_partition</b><br />
@@ -554,6 +554,11 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Int? </i> &mdash;
          Override for gq resolution (default: 5) <br />
 </p>
+<p name="GermlinePipeline.gvcf_disable_blocking_override">
+        <b>GermlinePipeline.gvcf_disable_blocking_override</b><br />
+        <i>Boolean? </i> &mdash;
+         Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false <br />
+</p>
 <p name="GermlinePipeline.h_indel_allele_frequency_ratio">
         <b>GermlinePipeline.h_indel_allele_frequency_ratio</b><br />
         <i>Float? </i> &mdash;
@@ -573,6 +578,11 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.hard_qual_filter</b><br />
         <i>Int </i> &mdash;
          Any variant with QUAL < hard_qual_filter will be discarded from the VCF file <br />
+</p>
+<p name="GermlinePipeline.hcr_gq_threshold_override">
+        <b>GermlinePipeline.hcr_gq_threshold_override</b><br />
+        <i>Int? </i> &mdash;
+         Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20) <br />
 </p>
 <p name="GermlinePipeline.include_reference_in_haplotypes">
         <b>GermlinePipeline.include_reference_in_haplotypes</b><br />
@@ -694,25 +704,15 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Boolean </i> &mdash;
          Whether to run haplotype sampling to create pangenome haplotypes. Default: false <br />
 </p>
-<p name="GermlinePipeline.run_ploidy_estimation">
-        <b>GermlinePipeline.run_ploidy_estimation</b><br />
-        <i>Boolean </i> &mdash;
-         Run VCF-based ploidy estimation and chrX/Y haploid conversion for germline samples. Default: false; enabled by germline use cases. <br />
-</p>
 <p name="GermlinePipeline.run_roh">
         <b>GermlinePipeline.run_roh</b><br />
         <i>Boolean </i> &mdash;
          Whether to call runs of homozygosity (ROH). Enabled by default in the germline WGS use-cases, off otherwise. Requires a reference genome that has a roh_blacklist resource (the hg38 builds and b37) unless roh_blacklist_override is given <br />
 </p>
-<p name="GermlinePipeline.sex_chromosomes">
-        <b>GermlinePipeline.sex_chromosomes</b><br />
-        <i>Array[String] </i> &mdash;
-         Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references. <br />
-</p>
 <p name="GermlinePipeline.strong_call_threshold">
         <b>GermlinePipeline.strong_call_threshold</b><br />
         <i>Float </i> &mdash;
-         call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result. <br />
+         call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result. <br />
 </p>
 <p name="GermlinePipeline.trim_soft_clips">
         <b>GermlinePipeline.trim_soft_clips</b><br />
@@ -723,6 +723,291 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.ug_post_processing_extra_args</b><br />
         <i>String </i> &mdash;
          Additional arguments for post-processing <br />
+</p>
+<p name="GermlinePipeline.mt_active_areas_min_base_quality">
+        <b>GermlinePipeline.mt_active_areas_min_base_quality</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimum base quality for active areas detection <br />
+</p>
+<p name="GermlinePipeline.mt_allele_frequency_ratio">
+        <b>GermlinePipeline.mt_allele_frequency_ratio</b><br />
+        <i>Float? </i> &mdash;
+         (MitoVariantCalling) Minimal ratio between the allele frequency in tumor and normal for non h indels and snvs, for vcf filtering <br />
+</p>
+<p name="GermlinePipeline.mt_call_variants_cpus">
+        <b>GermlinePipeline.mt_call_variants_cpus</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Number of CPUs for call_variants <br />
+</p>
+<p name="GermlinePipeline.mt_call_variants_gpu_type_override">
+        <b>GermlinePipeline.mt_call_variants_gpu_type_override</b><br />
+        <i>String? </i> &mdash;
+         (MitoVariantCalling) Pin AWS HealthOmics UGCallVariants to a single GPU tier (e.g. 'nvidia-tesla-t4', 'nvidia-tesla-a10g', 'nvidia-l4') instead of the L4->A10G->T4 fallback cascade; the pinned tier is retried up to 3 times for capacity. Leave unset for... <br />
+</p>
+<p name="GermlinePipeline.mt_call_variants_gpus">
+        <b>GermlinePipeline.mt_call_variants_gpus</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Number of GPUs for call_variants <br />
+</p>
+<p name="GermlinePipeline.mt_call_variants_threads">
+        <b>GermlinePipeline.mt_call_variants_threads</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Number of decompression threads for call_variants <br />
+</p>
+<p name="GermlinePipeline.mt_call_variants_uncompr_buf_size_gb">
+        <b>GermlinePipeline.mt_call_variants_uncompr_buf_size_gb</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Memory-sizing factor in GB per inference thread. It is retained for task memory allocation and is not passed to call_variants. <br />
+</p>
+<p name="GermlinePipeline.mt_dbg_min_base_quality">
+        <b>GermlinePipeline.mt_dbg_min_base_quality</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimal base quality for local assembly of haplotypes <br />
+</p>
+<p name="GermlinePipeline.mt_diploid_sampling_in_haplotypes">
+        <b>GermlinePipeline.mt_diploid_sampling_in_haplotypes</b><br />
+        <i>Boolean? </i> &mdash;
+         (MitoVariantCalling) Use diploid sampling strategy for haplotype selection <br />
+</p>
+<p name="GermlinePipeline.mt_ensemble_reference_rows">
+        <b>GermlinePipeline.mt_ensemble_reference_rows</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Reference rows per band, passed to call_variants as --second-pass-reference-lines <br />
+</p>
+<p name="GermlinePipeline.mt_ensemble_size">
+        <b>GermlinePipeline.mt_ensemble_size</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses. <br />
+</p>
+<p name="GermlinePipeline.mt_germline_vcf">
+        <b>GermlinePipeline.mt_germline_vcf</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) Germline vcf file in order to generate haplotypes that incorporate germline variants <br />
+</p>
+<p name="GermlinePipeline.mt_gq_bins">
+        <b>GermlinePipeline.mt_gq_bins</b><br />
+        <i>Array[Int]? </i> &mdash;
+         (MitoVariantCalling) GQ bins to use instead of a fixed resolution (overrides gq_resolution) <br />
+</p>
+<p name="GermlinePipeline.mt_gq_resolution_override">
+        <b>GermlinePipeline.mt_gq_resolution_override</b><br />
+        <i>Int? </i> &mdash;
+         (MitoVariantCalling) Override for gq resolution (default: 5) <br />
+</p>
+<p name="GermlinePipeline.mt_gvcf_disable_blocking_override">
+        <b>GermlinePipeline.mt_gvcf_disable_blocking_override</b><br />
+        <i>Boolean? </i> &mdash;
+         (MitoVariantCalling) Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf.... <br />
+</p>
+<p name="GermlinePipeline.mt_h_indel_allele_frequency_ratio">
+        <b>GermlinePipeline.mt_h_indel_allele_frequency_ratio</b><br />
+        <i>Float? </i> &mdash;
+         (MitoVariantCalling) Minimal ratio between the allele frequency in tumor and normal for h-indels for vcf filtering <br />
+</p>
+<p name="GermlinePipeline.mt_h_indel_vaf_to_pass">
+        <b>GermlinePipeline.mt_h_indel_vaf_to_pass</b><br />
+        <i>Float? </i> &mdash;
+         (MitoVariantCalling) Minimal variant allele frequency for h-indels to not filter out by allele frequency ratio <br />
+</p>
+<p name="GermlinePipeline.mt_haplotype_minimap_extra_args">
+        <b>GermlinePipeline.mt_haplotype_minimap_extra_args</b><br />
+        <i>String? </i> &mdash;
+         (MitoVariantCalling) Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring <br />
+</p>
+<p name="GermlinePipeline.mt_hard_qual_filter">
+        <b>GermlinePipeline.mt_hard_qual_filter</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Any variant with QUAL < hard_qual_filter will be discarded from the VCF file <br />
+</p>
+<p name="GermlinePipeline.mt_hcr_gq_threshold_override">
+        <b>GermlinePipeline.mt_hcr_gq_threshold_override</b><br />
+        <i>Int? </i> &mdash;
+         (MitoVariantCalling) Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20) <br />
+</p>
+<p name="GermlinePipeline.mt_include_reference_in_haplotypes">
+        <b>GermlinePipeline.mt_include_reference_in_haplotypes</b><br />
+        <i>Boolean? </i> &mdash;
+         (MitoVariantCalling) Include the reference sequence in the sampled haplotypes <br />
+</p>
+<p name="GermlinePipeline.mt_input_flow_order">
+        <b>GermlinePipeline.mt_input_flow_order</b><br />
+        <i>String? </i> &mdash;
+         (MitoVariantCalling) Flow order. If not provided, it will be extracted from the CRAM header <br />
+</p>
+<p name="GermlinePipeline.mt_intervals_string">
+        <b>GermlinePipeline.mt_intervals_string</b><br />
+        <i>String? </i> &mdash;
+         (MitoVariantCalling) Regions for variant calling, in the format chrom:start-end. Multiple regions are separated by semi-colon. Takes precedence over override_target_intervals. <br />
+</p>
+<p name="GermlinePipeline.mt_log_make_examples_progress">
+        <b>GermlinePipeline.mt_log_make_examples_progress</b><br />
+        <i>Boolean </i> &mdash;
+         (MitoVariantCalling) Cause make_examples to output detailed progress information (for debugging) <br />
+</p>
+<p name="GermlinePipeline.mt_make_gvcf">
+        <b>GermlinePipeline.mt_make_gvcf</b><br />
+        <i>Boolean? </i> &mdash;
+         (MitoVariantCalling) Whether to generate a gvcf. Default: False <br />
+</p>
+<p name="GermlinePipeline.mt_max_reads_per_partition">
+        <b>GermlinePipeline.mt_max_reads_per_partition</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Maximal number of reads that are stored in memory when analyzing an active region <br />
+</p>
+<p name="GermlinePipeline.mt_min_base_quality">
+        <b>GermlinePipeline.mt_min_base_quality</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimal base quality for candidate generation <br />
+</p>
+<p name="GermlinePipeline.mt_min_fraction_hmer_indels">
+        <b>GermlinePipeline.mt_min_fraction_hmer_indels</b><br />
+        <i>Float </i> &mdash;
+         (MitoVariantCalling) Minimal fraction of reads, that support an h-mer indel, required to generate a candidate variant <br />
+</p>
+<p name="GermlinePipeline.mt_min_fraction_non_hmer_indels">
+        <b>GermlinePipeline.mt_min_fraction_non_hmer_indels</b><br />
+        <i>Float </i> &mdash;
+         (MitoVariantCalling) Minimal fraction of reads, that support a non-h-mer indel, required to generate a candidate variant <br />
+</p>
+<p name="GermlinePipeline.mt_min_fraction_snps">
+        <b>GermlinePipeline.mt_min_fraction_snps</b><br />
+        <i>Float </i> &mdash;
+         (MitoVariantCalling) Minimal fraction of reads, that support a snp, required to generate a candidate variant <br />
+</p>
+<p name="GermlinePipeline.mt_min_hmer_plus_one_candidate">
+        <b>GermlinePipeline.mt_min_hmer_plus_one_candidate</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimal hmer length, above which more 1-bp insertion candidates are generated, provided they also meet allele frequency conditions <br />
+</p>
+<p name="GermlinePipeline.mt_min_mapping_quality">
+        <b>GermlinePipeline.mt_min_mapping_quality</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimum mapping quality for reads to appear in pileup images (input to CNN) and to be considered as supporting an alt-allele in candidate generation <br />
+</p>
+<p name="GermlinePipeline.mt_min_read_count_hmer_indels">
+        <b>GermlinePipeline.mt_min_read_count_hmer_indels</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimal number of reads, that support an h-mer indel, required to generate a candidate variant <br />
+</p>
+<p name="GermlinePipeline.mt_min_read_count_non_hmer_indels">
+        <b>GermlinePipeline.mt_min_read_count_non_hmer_indels</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimal number of reads, that support a non-h-mer indel, required to generate a candidate variant <br />
+</p>
+<p name="GermlinePipeline.mt_min_read_count_snps">
+        <b>GermlinePipeline.mt_min_read_count_snps</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimal number of reads, that support a snp, required to generate a candidate variant <br />
+</p>
+<p name="GermlinePipeline.mt_min_variant_quality_exome_hmer_indels">
+        <b>GermlinePipeline.mt_min_variant_quality_exome_hmer_indels</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS <br />
+</p>
+<p name="GermlinePipeline.mt_min_variant_quality_hmer_indels">
+        <b>GermlinePipeline.mt_min_variant_quality_hmer_indels</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimal h-mer indel quality in order to be labeled as PASS <br />
+</p>
+<p name="GermlinePipeline.mt_min_variant_quality_non_hmer_indels">
+        <b>GermlinePipeline.mt_min_variant_quality_non_hmer_indels</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS <br />
+</p>
+<p name="GermlinePipeline.mt_min_variant_quality_snps">
+        <b>GermlinePipeline.mt_min_variant_quality_snps</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) Minimal snp variant quality in order to be labeled as PASS <br />
+</p>
+<p name="GermlinePipeline.mt_num_haplotypes">
+        <b>GermlinePipeline.mt_num_haplotypes</b><br />
+        <i>Int? </i> &mdash;
+         (MitoVariantCalling) Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image. <br />
+</p>
+<p name="GermlinePipeline.mt_optimization_level">
+        <b>GermlinePipeline.mt_optimization_level</b><br />
+        <i>Int? </i> &mdash;
+         (MitoVariantCalling) TensorRT builder optimization level (0-5) used by call_variants when building the engine. Defaults to 1 for germline and 5 for somatic runs. <br />
+</p>
+<p name="GermlinePipeline.mt_output_call_variants_tfrecords">
+        <b>GermlinePipeline.mt_output_call_variants_tfrecords</b><br />
+        <i>Boolean </i> &mdash;
+         (MitoVariantCalling) Output TFRecords produced by call_variants <br />
+</p>
+<p name="GermlinePipeline.mt_output_realignment">
+        <b>GermlinePipeline.mt_output_realignment</b><br />
+        <i>Boolean </i> &mdash;
+         (MitoVariantCalling) Output haplotypes and re-aligned reads to a bam file. Default: false. <br />
+</p>
+<p name="GermlinePipeline.mt_override_target_intervals">
+        <b>GermlinePipeline.mt_override_target_intervals</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) Override default genome-specific target intervals. If not provided, uses genome-specific default intervals. <br />
+</p>
+<p name="GermlinePipeline.mt_p_error">
+        <b>GermlinePipeline.mt_p_error</b><br />
+        <i>Float </i> &mdash;
+         (MitoVariantCalling) Basecalling error for reference confidence model in gvcf <br />
+</p>
+<p name="GermlinePipeline.mt_pangenome_haplotypes">
+        <b>GermlinePipeline.mt_pangenome_haplotypes</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) Optional pangenome haplotypes cram file <br />
+</p>
+<p name="GermlinePipeline.mt_pangenome_haplotypes_index">
+        <b>GermlinePipeline.mt_pangenome_haplotypes_index</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) Optional pangenome haplotypes cram index file <br />
+</p>
+<p name="GermlinePipeline.mt_prioritize_alt_supporting_reads">
+        <b>GermlinePipeline.mt_prioritize_alt_supporting_reads</b><br />
+        <i>Boolean </i> &mdash;
+         (MitoVariantCalling) Generate an image with all available alt-supporting reads, and only then add non-supporting reads <br />
+</p>
+<p name="GermlinePipeline.mt_prioritize_high_quality_reads">
+        <b>GermlinePipeline.mt_prioritize_high_quality_reads</b><br />
+        <i>Boolean </i> &mdash;
+         (MitoVariantCalling) When min-mapq=0, add mapq=0 reads last, only filling remaining image capacity after high-mapq reads <br />
+</p>
+<p name="GermlinePipeline.mt_roh_af_default">
+        <b>GermlinePipeline.mt_roh_af_default</b><br />
+        <i>Float </i> &mdash;
+         (MitoVariantCalling) Alternate allele frequency assumed for every marker by the ROH caller, in place of a population frequency table <br />
+</p>
+<p name="GermlinePipeline.mt_run_haplotype_sampling">
+        <b>GermlinePipeline.mt_run_haplotype_sampling</b><br />
+        <i>Boolean </i> &mdash;
+         (MitoVariantCalling) Whether to run haplotype sampling to create pangenome haplotypes. Default: false <br />
+</p>
+<p name="GermlinePipeline.mt_run_roh">
+        <b>GermlinePipeline.mt_run_roh</b><br />
+        <i>Boolean </i> &mdash;
+         (MitoVariantCalling) Whether to call runs of homozygosity (ROH). Enabled by default in the germline WGS use-cases, off otherwise. Requires a reference genome that has a roh_blacklist resource (the hg38 builds and b37) unless roh_blacklist_override is given <br />
+</p>
+<p name="GermlinePipeline.mt_scatter_intervals_break">
+        <b>GermlinePipeline.mt_scatter_intervals_break</b><br />
+        <i>Int </i> &mdash;
+         (MitoVariantCalling) The length of the intervals for parallelization are multiples of scatter_intervals_break. This is also the maximal length of the intervals. <br />
+</p>
+<p name="GermlinePipeline.mt_strong_call_threshold">
+        <b>GermlinePipeline.mt_strong_call_threshold</b><br />
+        <i>Float </i> &mdash;
+         (MitoVariantCalling) call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass... <br />
+</p>
+<p name="GermlinePipeline.mt_trim_soft_clips">
+        <b>GermlinePipeline.mt_trim_soft_clips</b><br />
+        <i>Boolean </i> &mdash;
+         (MitoVariantCalling) Trim soft-clipped bases from pileup images <br />
+</p>
+<p name="GermlinePipeline.mt_ug_make_examples_extra_args">
+        <b>GermlinePipeline.mt_ug_make_examples_extra_args</b><br />
+        <i>String? </i> &mdash;
+         (MitoVariantCalling) Additional arguments for make-examples tool <br />
+</p>
+<p name="GermlinePipeline.mt_ug_post_processing_extra_args">
+        <b>GermlinePipeline.mt_ug_post_processing_extra_args</b><br />
+        <i>String </i> &mdash;
+         (MitoVariantCalling) Additional arguments for post-processing <br />
 </p>
 <p name="GermlinePipeline.cushion_size">
         <b>GermlinePipeline.cushion_size</b><br />
@@ -789,40 +1074,50 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>String </i> &mdash;
          Minimap2 preset for alignment (default: asm5) <br />
 </p>
+<p name="GermlinePipeline.MitoVariantCalling.HaplotypeSampling.kmer_length">
+        <b>GermlinePipeline.MitoVariantCalling.HaplotypeSampling.kmer_length</b><br />
+        <i>Int </i> &mdash;
+         K-mer length for KMC counting (default: 29) <br />
+</p>
+<p name="GermlinePipeline.MitoVariantCalling.HaplotypeSampling.min_kmer_count">
+        <b>GermlinePipeline.MitoVariantCalling.HaplotypeSampling.min_kmer_count</b><br />
+        <i>Int </i> &mdash;
+         Minimum k-mer count threshold for sampling (default: 2) <br />
+</p>
+<p name="GermlinePipeline.MitoVariantCalling.HaplotypeSampling.window_size">
+        <b>GermlinePipeline.MitoVariantCalling.HaplotypeSampling.window_size</b><br />
+        <i>Int </i> &mdash;
+         Sliding window size for seqkit (default: 50000) <br />
+</p>
+<p name="GermlinePipeline.MitoVariantCalling.HaplotypeSampling.step_size">
+        <b>GermlinePipeline.MitoVariantCalling.HaplotypeSampling.step_size</b><br />
+        <i>Int </i> &mdash;
+         Sliding window step size for seqkit (default: 50000) <br />
+</p>
+<p name="GermlinePipeline.MitoVariantCalling.HaplotypeSampling.minimap2_preset">
+        <b>GermlinePipeline.MitoVariantCalling.HaplotypeSampling.minimap2_preset</b><br />
+        <i>String </i> &mdash;
+         Minimap2 preset for alignment (default: asm5) <br />
+</p>
 <p name="GermlinePipeline.CNV.DepthTrack.merged_loci_bed">
         <b>GermlinePipeline.CNV.DepthTrack.merged_loci_bed</b><br />
         <i>File? </i> &mdash;
          Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given. <br />
 </p>
-<p name="GermlinePipeline.CNV.DepthTrack.per_base_bedgraph">
-        <b>GermlinePipeline.CNV.DepthTrack.per_base_bedgraph</b><br />
+<p name="GermlinePipeline.CNV.DepthTrack.keep_per_base">
+        <b>GermlinePipeline.CNV.DepthTrack.keep_per_base</b><br />
         <i>Boolean </i> &mdash;
-         Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false <br />
+         Output mosdepth's per-base depth (per_base_depth, e.g. for cn.mops); needs no_per_base false. Default false: the per-base file is deleted <br />
 </p>
-<p name="GermlinePipeline.CNV.CnmopsCoverage.merged_loci_bed">
-        <b>GermlinePipeline.CNV.CnmopsCoverage.merged_loci_bed</b><br />
+<p name="GermlinePipeline.CNV.CnmopsCNVCalling.SampleCoverage.merged_loci_bed">
+        <b>GermlinePipeline.CNV.CnmopsCNVCalling.SampleCoverage.merged_loci_bed</b><br />
         <i>File? </i> &mdash;
          Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given. <br />
 </p>
-<p name="GermlinePipeline.CNV.CnmopsCoverage.no_per_base">
-        <b>GermlinePipeline.CNV.CnmopsCoverage.no_per_base</b><br />
+<p name="GermlinePipeline.CNV.CnmopsCNVCalling.SampleCoverage.no_per_base">
+        <b>GermlinePipeline.CNV.CnmopsCNVCalling.SampleCoverage.no_per_base</b><br />
         <i>Boolean </i> &mdash;
          When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs. <br />
-</p>
-<p name="GermlinePipeline.CNV.CnmopsCNVCalling.cap_coverage_override">
-        <b>GermlinePipeline.CNV.CnmopsCNVCalling.cap_coverage_override</b><br />
-        <i>Boolean? </i> &mdash;
-         whether to cap extremely high average coverage windows to 2*cohort's average coverage quantile 99.9% value <br />
-</p>
-<p name="GermlinePipeline.CNV.CnmopsCNVCalling.save_hdf_override">
-        <b>GermlinePipeline.CNV.CnmopsCNVCalling.save_hdf_override</b><br />
-        <i>Boolean? </i> &mdash;
-         Whether to save sample reads counts/cohort including sample/cnmops output data in hdf5 format (additionally to RDS format). Default is: False. <br />
-</p>
-<p name="GermlinePipeline.CNV.CnmopsCNVCalling.save_csv_override">
-        <b>GermlinePipeline.CNV.CnmopsCNVCalling.save_csv_override</b><br />
-        <i>Boolean? </i> &mdash;
-         Whether to save sample reads counts/cohort including sample/cnmops output data in csv format (additionally to RDS format). Default is: False. <br />
 </p>
 <p name="GermlinePipeline.PGx.EfficientDV.show_bg_fields">
         <b>GermlinePipeline.PGx.EfficientDV.show_bg_fields</b><br />
@@ -919,6 +1214,16 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Array[Int]? </i> &mdash;
          GQ bins to use instead of a fixed resolution (overrides gq_resolution) <br />
 </p>
+<p name="GermlinePipeline.PGx.EfficientDV.gvcf_disable_blocking_override">
+        <b>GermlinePipeline.PGx.EfficientDV.gvcf_disable_blocking_override</b><br />
+        <i>Boolean? </i> &mdash;
+         Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false <br />
+</p>
+<p name="GermlinePipeline.PGx.EfficientDV.hcr_gq_threshold_override">
+        <b>GermlinePipeline.PGx.EfficientDV.hcr_gq_threshold_override</b><br />
+        <i>Int? </i> &mdash;
+         Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20) <br />
+</p>
 <p name="GermlinePipeline.PGx.EfficientDV.output_realignment">
         <b>GermlinePipeline.PGx.EfficientDV.output_realignment</b><br />
         <i>Boolean </i> &mdash;
@@ -982,12 +1287,12 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.PGx.EfficientDV.sex_chromosomes">
         <b>GermlinePipeline.PGx.EfficientDV.sex_chromosomes</b><br />
         <i>Array[String] </i> &mdash;
-         Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references. <br />
+         Sex chromosome names to exclude from autosomal ploidy baseline and to convert to haploid outside the PARs for XY samples. Defaults support chr-prefixed and non-prefixed human references. <br />
 </p>
 <p name="GermlinePipeline.PGx.EfficientDV.strong_call_threshold">
         <b>GermlinePipeline.PGx.EfficientDV.strong_call_threshold</b><br />
         <i>Float </i> &mdash;
-         call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result. <br />
+         call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result. <br />
 </p>
 <p name="GermlinePipeline.PGx.EfficientDV.ensemble_reference_rows">
         <b>GermlinePipeline.PGx.EfficientDV.ensemble_reference_rows</b><br />
@@ -1179,6 +1484,16 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>Array[Int]? </i> &mdash;
          GQ bins to use instead of a fixed resolution (overrides gq_resolution) <br />
 </p>
+<p name="GermlinePipeline.SegDup.DV.gvcf_disable_blocking_override">
+        <b>GermlinePipeline.SegDup.DV.gvcf_disable_blocking_override</b><br />
+        <i>Boolean? </i> &mdash;
+         Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false <br />
+</p>
+<p name="GermlinePipeline.SegDup.DV.hcr_gq_threshold_override">
+        <b>GermlinePipeline.SegDup.DV.hcr_gq_threshold_override</b><br />
+        <i>Int? </i> &mdash;
+         Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20) <br />
+</p>
 <p name="GermlinePipeline.SegDup.DV.output_realignment">
         <b>GermlinePipeline.SegDup.DV.output_realignment</b><br />
         <i>Boolean </i> &mdash;
@@ -1247,17 +1562,17 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.SegDup.DV.sex_chromosomes">
         <b>GermlinePipeline.SegDup.DV.sex_chromosomes</b><br />
         <i>Array[String] </i> &mdash;
-         Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references. <br />
+         Sex chromosome names to exclude from autosomal ploidy baseline and to convert to haploid outside the PARs for XY samples. Defaults support chr-prefixed and non-prefixed human references. <br />
 </p>
 <p name="GermlinePipeline.SegDup.DV.strong_call_threshold">
         <b>GermlinePipeline.SegDup.DV.strong_call_threshold</b><br />
         <i>Float </i> &mdash;
-         call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result. <br />
+         call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result. <br />
 </p>
 <p name="GermlinePipeline.SegDup.DV.ensemble_size">
         <b>GermlinePipeline.SegDup.DV.ensemble_size</b><br />
         <i>Int </i> &mdash;
-         Second-pass GPU ensemble k when model_is_gpu_ensemble is true, otherwise number of local subpasses. Values <= 1 disable second-pass inference; values >= 2 enable it. <br />
+         Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses. <br />
 </p>
 <p name="GermlinePipeline.SegDup.DV.ensemble_reference_rows">
         <b>GermlinePipeline.SegDup.DV.ensemble_reference_rows</b><br />
@@ -1379,12 +1694,12 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.dv_model_onnx">
         <b>GermlinePipeline.dv_model_onnx</b><br />
         <i>File? </i> &mdash;
-         (VariantCalling) ONNX model used to build a TensorRT inference engine. Required unless model_serialized is supplied. <br />
+         (VariantCalling) ONNX model used to build the TensorRT engine. Required unless model_serialized is supplied (and, if ensemble_size >= 2, unless model_serialized_second_pass is). Ensemble mode is derived from it. <br />
 </p>
 <p name="GermlinePipeline.dv_model_serialized">
         <b>GermlinePipeline.dv_model_serialized</b><br />
         <i>File? </i> &mdash;
-         (VariantCalling) Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass; GPU ensemble second-pass inference still requires model_onnx. <br />
+         (VariantCalling) Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the second pass. <br />
 </p>
 <p name="GermlinePipeline.haplotype_alignment_reference_fasta">
         <b>GermlinePipeline.haplotype_alignment_reference_fasta</b><br />
@@ -1395,6 +1710,11 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.haplotype_alignment_reference_fasta_index</b><br />
         <i>File? </i> &mdash;
          Index (.fai) of haplotype_alignment_reference_fasta <br />
+</p>
+<p name="GermlinePipeline.model_serialized_second_pass">
+        <b>GermlinePipeline.model_serialized_second_pass</b><br />
+        <i>File? </i> &mdash;
+         Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2. <br />
 </p>
 <p name="GermlinePipeline.ref_dbsnp">
         <b>GermlinePipeline.ref_dbsnp</b><br />
@@ -1421,6 +1741,61 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>File? </i> &mdash;
          BED of alignment-artefact regions to exclude from the reported runs of homozygosity, overriding the genome default (ENCODE blacklist v2) <br />
 </p>
+<p name="GermlinePipeline.mt_annotation_intervals">
+        <b>GermlinePipeline.mt_annotation_intervals</b><br />
+        <i>Array[File]? </i> &mdash;
+         (MitoVariantCalling) List of bed files for VCF annotation <br />
+</p>
+<p name="GermlinePipeline.mt_haplotype_alignment_reference_fasta">
+        <b>GermlinePipeline.mt_haplotype_alignment_reference_fasta</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta) <br />
+</p>
+<p name="GermlinePipeline.mt_haplotype_alignment_reference_fasta_index">
+        <b>GermlinePipeline.mt_haplotype_alignment_reference_fasta_index</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) Index (.fai) of haplotype_alignment_reference_fasta <br />
+</p>
+<p name="GermlinePipeline.mt_model_onnx">
+        <b>GermlinePipeline.mt_model_onnx</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) ONNX model used to build the TensorRT engine. Required unless model_serialized is supplied (and, if ensemble_size >= 2, unless model_serialized_second_pass is). Ensemble mode is derived from it. <br />
+</p>
+<p name="GermlinePipeline.mt_model_serialized">
+        <b>GermlinePipeline.mt_model_serialized</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the... <br />
+</p>
+<p name="GermlinePipeline.mt_model_serialized_second_pass">
+        <b>GermlinePipeline.mt_model_serialized_second_pass</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2. <br />
+</p>
+<p name="GermlinePipeline.mt_ref_dbsnp">
+        <b>GermlinePipeline.mt_ref_dbsnp</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) DbSNP vcf for the annotation of known variants <br />
+</p>
+<p name="GermlinePipeline.mt_ref_dbsnp_index">
+        <b>GermlinePipeline.mt_ref_dbsnp_index</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) DbSNP vcf index <br />
+</p>
+<p name="GermlinePipeline.mt_ref_gbz_for_haplotypes">
+        <b>GermlinePipeline.mt_ref_gbz_for_haplotypes</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
+</p>
+<p name="GermlinePipeline.mt_ref_hapl">
+        <b>GermlinePipeline.mt_ref_hapl</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
+</p>
+<p name="GermlinePipeline.mt_roh_blacklist_override">
+        <b>GermlinePipeline.mt_roh_blacklist_override</b><br />
+        <i>File? </i> &mdash;
+         (MitoVariantCalling) BED of alignment-artefact regions to exclude from the reported runs of homozygosity, overriding the genome default (ENCODE blacklist v2) <br />
+</p>
 <p name="GermlinePipeline.PGx.EfficientDV.haplotype_alignment_reference_fasta">
         <b>GermlinePipeline.PGx.EfficientDV.haplotype_alignment_reference_fasta</b><br />
         <i>File? </i> &mdash;
@@ -1444,7 +1819,12 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.PGx.EfficientDV.model_serialized">
         <b>GermlinePipeline.PGx.EfficientDV.model_serialized</b><br />
         <i>File? </i> &mdash;
-         Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass; GPU ensemble second-pass inference still requires model_onnx. <br />
+         Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the second pass. <br />
+</p>
+<p name="GermlinePipeline.PGx.EfficientDV.model_serialized_second_pass">
+        <b>GermlinePipeline.PGx.EfficientDV.model_serialized_second_pass</b><br />
+        <i>File? </i> &mdash;
+         Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2. <br />
 </p>
 <p name="GermlinePipeline.PGx.EfficientDV.roh_blacklist_override">
         <b>GermlinePipeline.PGx.EfficientDV.roh_blacklist_override</b><br />
@@ -1486,6 +1866,11 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <i>File? </i> &mdash;
          Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided) <br />
 </p>
+<p name="GermlinePipeline.SegDup.DV.model_serialized_second_pass">
+        <b>GermlinePipeline.SegDup.DV.model_serialized_second_pass</b><br />
+        <i>File? </i> &mdash;
+         Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2. <br />
+</p>
 <p name="GermlinePipeline.SegDup.DV.roh_blacklist_override">
         <b>GermlinePipeline.SegDup.DV.roh_blacklist_override</b><br />
         <i>File? </i> &mdash;
@@ -1515,12 +1900,12 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.annotate_variants_cpu_override">
         <b>GermlinePipeline.annotate_variants_cpu_override</b><br />
         <i>Int? &mdash; Default: None</i><br />
-         cpu override for annotate_variants task
+         CPUs (parallel annotation processes) of the SvAnnotate task. Default 8
 </p>
 <p name="GermlinePipeline.annotate_variants_memory_override">
         <b>GermlinePipeline.annotate_variants_memory_override</b><br />
         <i>Int? &mdash; Default: None</i><br />
-         memory override for annotate_variants task
+         memory override (GB) of the SvAnnotate task. Default 2 x CPUs + 8
 </p>
 <p name="GermlinePipeline.config_file_string">
         <b>GermlinePipeline.config_file_string</b><br />
@@ -1530,7 +1915,7 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.convert_vcf_format_memory_override">
         <b>GermlinePipeline.convert_vcf_format_memory_override</b><br />
         <i>Int? &mdash; Default: None</i><br />
-         memory override for convert_vcf_format task
+         memory override (GB) of the ConvertVcfFormat task. Default 6
 </p>
 <p name="GermlinePipeline.create_assembly_memory_override">
         <b>GermlinePipeline.create_assembly_memory_override</b><br />
@@ -1540,7 +1925,7 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
 <p name="GermlinePipeline.germline_link_variants_memory_override">
         <b>GermlinePipeline.germline_link_variants_memory_override</b><br />
         <i>Int? &mdash; Default: None</i><br />
-         memory override for germline_link_variants task
+         memory override (GB) of the GermlineLinkVariants task. Default 6
 </p>
 <p name="GermlinePipeline.max_reads_per_working_area">
         <b>GermlinePipeline.max_reads_per_working_area</b><br />
@@ -1659,6 +2044,101 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.dv_ploidy_report</b><br />
         <i>File?</i><br />
         Human-readable genome ploidy report with sex karyotype, per-chromosome ploidy, and BAF summary when available (only when run_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_nvidia_smi_log">
+        <b>GermlinePipeline.mt_nvidia_smi_log</b><br />
+        <i>File?</i><br />
+        Nvidia System Management (nvidia-smi) log (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_vcf">
+        <b>GermlinePipeline.mt_vcf</b><br />
+        <i>File?</i><br />
+        Called variants in vcf format (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_vcf_index">
+        <b>GermlinePipeline.mt_vcf_index</b><br />
+        <i>File?</i><br />
+        vcf index (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_vcf_no_ref_calls">
+        <b>GermlinePipeline.mt_vcf_no_ref_calls</b><br />
+        <i>File?</i><br />
+        Called variants without reference calls (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_vcf_no_ref_calls_index">
+        <b>GermlinePipeline.mt_vcf_no_ref_calls_index</b><br />
+        <i>File?</i><br />
+        vcf without references calls index (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_roh_tsv">
+        <b>GermlinePipeline.mt_roh_tsv</b><br />
+        <i>File?</i><br />
+        Runs of homozygosity, as the regions tsv of bcftools roh (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_call_variants_output_tfrecords">
+        <b>GermlinePipeline.mt_call_variants_output_tfrecords</b><br />
+        <i>Array[File]?</i><br />
+        The tfrecords that call_variants outputs (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_gvcf">
+        <b>GermlinePipeline.mt_gvcf</b><br />
+        <i>File?</i><br />
+        Variant in each position (gvcf file) (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_gvcf_index">
+        <b>GermlinePipeline.mt_gvcf_index</b><br />
+        <i>File?</i><br />
+        gvcf index (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_output_gvcf_hcr">
+        <b>GermlinePipeline.mt_output_gvcf_hcr</b><br />
+        <i>File?</i><br />
+        HCR file - callability regions BED file defined from the gVCF (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_realigned_cram">
+        <b>GermlinePipeline.mt_realigned_cram</b><br />
+        <i>File?</i><br />
+        Realigned reads cram from make_examples (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_realigned_cram_index">
+        <b>GermlinePipeline.mt_realigned_cram_index</b><br />
+        <i>File?</i><br />
+        Realigned CRAM index (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_flow_order">
+        <b>GermlinePipeline.mt_flow_order</b><br />
+        <i>String?</i><br />
+        Flow order (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_qc_report_html">
+        <b>GermlinePipeline.mt_qc_report_html</b><br />
+        <i>File?</i><br />
+        QC report html (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_qc_report_h5">
+        <b>GermlinePipeline.mt_qc_report_h5</b><br />
+        <i>File?</i><br />
+        QC stats in h5 file format (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_qc_metrics_h5">
+        <b>GermlinePipeline.mt_qc_metrics_h5</b><br />
+        <i>File?</i><br />
+        QC stats in specific format for UGDV workflow (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_num_candidates">
+        <b>GermlinePipeline.mt_num_candidates</b><br />
+        <i>Array[File]?</i><br />
+        First-pass candidate count reported by call_variants (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_num_candidates_as_int">
+        <b>GermlinePipeline.mt_num_candidates_as_int</b><br />
+        <i>Int?</i><br />
+        First-pass candidate count reported by call_variants (as an integer) (only when run_mito_variant_calling)
+</p>
+<p name="GermlinePipeline.mt_ploidy_report">
+        <b>GermlinePipeline.mt_ploidy_report</b><br />
+        <i>File?</i><br />
+        Human-readable genome ploidy report with sex karyotype, per-chromosome ploidy, and BAF summary when available (only when run_mito_variant_calling)
 </p>
 <p name="GermlinePipeline.cnv_cnmops_cnv_calls_bed">
         <b>GermlinePipeline.cnv_cnmops_cnv_calls_bed</b><br />
@@ -1814,6 +2294,11 @@ Runs the Ultima Genomics germline analysis on a single aligned sample: SNV/indel
         <b>GermlinePipeline.str_vcf_index</b><br />
         <i>File?</i><br />
         Tabix index for the genotypes VCF file (only when run_str)
+</p>
+<p name="GermlinePipeline.str_ploidy_report">
+        <b>GermlinePipeline.str_ploidy_report</b><br />
+        <i>File?</i><br />
+        Ploidy report with the estimated karyotype (only when run_ploidy_estimation ran) (only when run_str)
 </p>
 <p name="GermlinePipeline.hla_genotypes">
         <b>GermlinePipeline.hla_genotypes</b><br />

@@ -28,10 +28,11 @@ version 1.0
 import "tasks/globals.wdl" as Globals
 import "tasks/structs.wdl"
 import "tasks/genome_resources.wdl" as GenomeResourcesLib
+import "tasks/ploidy_tasks.wdl" as PloidyTasks
 
 workflow STRGenotyper {
     input {
-        String pipeline_version = "1.38.1" # !UnusedDeclaration
+        String pipeline_version = "1.39.0" # !UnusedDeclaration
         # Required inputs
         String base_file_name
         File cram_file
@@ -58,11 +59,9 @@ workflow STRGenotyper {
         Boolean output_summary_csv = true
         
         # Genotype calling options
-        Boolean haploid = false
-
         # Paired-end mode: reconcile R1/R2 mates of a fragment into one genotyping
         # value and recover mate-anchored reads. Use for paired-end data.
-        Boolean paired_end = false
+        Boolean is_paired_end = false
 
         # Per-allele PCR-artefact filter (diploid): drop candidate alleles shorter
         # than the major allele whose support is indistinguishable from noise, then
@@ -74,6 +73,12 @@ workflow STRGenotyper {
 Boolean report_micro_alleles = false
         Float micro_allele_consensus_ratio = 0.8
         Int micro_allele_min_reads = 10
+
+        # Sex-aware ploidy: with an XY karyotype, loci on sex_chromosomes outside the PARs are haploid.
+        # The karyotype input wins; otherwise run_ploidy_estimation estimates it from the CRAM.
+        String? karyotype
+        Boolean run_ploidy_estimation = false
+        Array[String] sex_chromosomes = ["chrX", "chrY", "X", "Y"]
 
         # Runtime parameters
         Int preemptible_tries = 1
@@ -89,7 +94,6 @@ Boolean report_micro_alleles = false
             exclude: [
                 "pipeline_version",
                 "GlobalsCall.glob",
-                "GenomeResourcesCall",
                 "no_address",
                 "preemptible_tries",
                 "monitoring_script_input"
@@ -98,6 +102,7 @@ Boolean report_micro_alleles = false
     }
 
     #@wv reference_genome in {"hg38", "hg38_nist_v3_with_decoy", "hg38_no_alt"}
+    #@wv karyotype in {"XX", "XY", "X0", "XXY", "XYY", "XXX", "XXXY", "UNDETERMINED"} or not(defined(karyotype))
     
     parameter_meta {
         base_file_name: {
@@ -175,12 +180,7 @@ Boolean report_micro_alleles = false
             type: "Boolean",
             category: "input_optional"
         }
-        haploid: {
-            help: "Enable haploid mode: report single allele instead of diploid pairs. Use for X/Y chromosomes in males or haploid organisms.",
-            type: "Boolean",
-            category: "input_optional"
-        }
-        paired_end: {
+        is_paired_end: {
             help: "Enable paired-end mode: reconcile the two mates of each fragment into a single genotyping value (spanning mate wins; else longer estimate) and recover mate-anchored reads. Use for paired-end data. Default: off (single-end).",
             type: "Boolean",
             category: "input_optional"
@@ -213,6 +213,21 @@ Boolean report_micro_alleles = false
         micro_allele_min_reads: {
             help: "Minimum number of spanning reads supporting the consensus tract length required to report a micro-allele. Guards against low-coverage indel artifacts. Only used when report_micro_alleles is true. Default: 10.",
             type: "Int",
+            category: "input_optional"
+        }
+        karyotype: {
+            help: "Sample karyotype (XX, XY, X0, XXY, XYY, XXX, XXXY or UNDETERMINED). Only XY makes loci haploid: those on sex_chromosomes outside the genome's PAR regions. Overrides run_ploidy_estimation.",
+            type: "String",
+            category: "input_optional"
+        }
+        run_ploidy_estimation: {
+            help: "Estimate the karyotype from the CRAM (estimate_ploidy --sex-only) when karyotype is not given. Default: false, so every locus is diploid.",
+            type: "Boolean",
+            category: "input_optional"
+        }
+        sex_chromosomes: {
+            help: "Sex chromosome names, used for ploidy estimation and haploid calling. Defaults support chr-prefixed and non-prefixed human references.",
+            type: "Array[String]",
             category: "input_optional"
         }
         preemptible_tries: {
@@ -250,6 +265,11 @@ Boolean report_micro_alleles = false
             type: "File",
             category: "output"
         }
+        ploidy_report: {
+            help: "Ploidy report with the estimated karyotype (only when run_ploidy_estimation ran)",
+            type: "File",
+            category: "output"
+        }
     }
 
     call Globals.Globals as GlobalsCall
@@ -257,15 +277,34 @@ Boolean report_micro_alleles = false
 
     String monitoring_script = select_first([monitoring_script_input, global.monitoring_script])
 
-    call GenomeResourcesLib.GenomeResourcesWorkflow as GenomeResourcesCall
+    call GenomeResourcesLib.GenomeResourcesWorkflow as GenomeResources
 
     References references = object {
-        ref_fasta: GenomeResourcesCall.resources[reference_genome].ref_fasta,
-        ref_fasta_index: GenomeResourcesCall.resources[reference_genome].ref_fasta_index,
-        ref_dict: GenomeResourcesCall.resources[reference_genome].ref_dict
+        ref_fasta: GenomeResources.resources[reference_genome].ref_fasta,
+        ref_fasta_index: GenomeResources.resources[reference_genome].ref_fasta_index,
+        ref_dict: GenomeResources.resources[reference_genome].ref_dict
     }
 
 
+
+    if (!defined(karyotype) && run_ploidy_estimation) {
+        call PloidyTasks.EstimateSexFromCram {
+            input:
+                input_cram = cram_file,
+                input_cram_index = cram_index,
+                ref_fasta = references.ref_fasta,
+                ref_fasta_index = references.ref_fasta_index,
+                regions = GenomeResources.resources[reference_genome].efficient_dv_target_intervals,
+                exclude_regions_bed = GenomeResources.resources[reference_genome].ploidy_exclude_regions,
+                sample_id = base_file_name,
+                sex_chromosomes = sex_chromosomes,
+                docker = global.ugbio_cnv_docker,
+                preemptibles = preemptible_tries,
+                no_address = no_address,
+                monitoring_script = monitoring_script
+        }
+    }
+    String? sample_karyotype = if defined(karyotype) then karyotype else EstimateSexFromCram.karyotype
 
     # Default memory is 4GB, can be overridden
     Int memory_gb = select_first([memory_gb_override, 4])
@@ -286,14 +325,16 @@ Boolean report_micro_alleles = false
             min_mapping_quality = min_mapping_quality,
             output_detailed_csv = output_detailed_csv,
             output_summary_csv = output_summary_csv,
-            haploid = haploid,
-            paired_end = paired_end,
+            paired_end = is_paired_end,
             pcr_artefact_test = pcr_artefact_test,
             pcr_artefact_rate = pcr_artefact_rate,
             pcr_artefact_pvalue = pcr_artefact_pvalue,
             report_micro_alleles = report_micro_alleles,
             micro_allele_consensus_ratio = micro_allele_consensus_ratio,
             micro_allele_min_reads = micro_allele_min_reads,
+            karyotype = sample_karyotype,
+            sex_chromosomes = sex_chromosomes,
+            par_bed = GenomeResources.resources[reference_genome].par_regions,
             threads = threads,
             memory_gb = memory_gb,
             docker = global.str_genotyper_docker,
@@ -308,6 +349,7 @@ Boolean report_micro_alleles = false
         File genotypes_bed = GenotypeSTR.genotypes_bed
         File genotypes_vcf = GenotypeSTR.genotypes_vcf
         File genotypes_vcf_index = GenotypeSTR.genotypes_vcf_index
+        File? ploidy_report = EstimateSexFromCram.ploidy_report
     }
 }
 
@@ -329,7 +371,6 @@ task GenotypeSTR {
         
         Boolean output_detailed_csv
         Boolean output_summary_csv
-        Boolean haploid
         Boolean paired_end
         Boolean pcr_artefact_test
         Float pcr_artefact_rate
@@ -337,6 +378,9 @@ task GenotypeSTR {
         Boolean report_micro_alleles
         Float micro_allele_consensus_ratio
         Int micro_allele_min_reads
+        String? karyotype
+        Array[String] sex_chromosomes
+        File? par_bed
 
         Int threads
         Int memory_gb
@@ -355,7 +399,12 @@ task GenotypeSTR {
         
         # Create output directory
         mkdir -p ./results
-        
+
+        sex_ploidy_args=()
+        if [ -n "~{karyotype}" ]; then
+            sex_ploidy_args=(--karyotype ~{karyotype} --par-bed ~{par_bed} --sex-chromosomes ~{sep=" " sex_chromosomes})
+        fi
+
         # Run the alignment genotype caller with CLI arguments
         python -m alignment_str_len_caller.main \
             --cram-file ~{cram_file} \
@@ -374,10 +423,10 @@ task GenotypeSTR {
             --output-prefix ~{base_file_name} \
             ~{if output_detailed_csv then "" else "--skip-detailed-csv"} \
             ~{if output_summary_csv then "" else "--skip-summary-csv"} \
-            ~{if haploid then "--haploid" else ""} \
             ~{if paired_end then "--paired-end" else ""} \
             ~{if pcr_artefact_test then "--pcr-artefact-test --pcr-artefact-rate " + pcr_artefact_rate + " --pcr-artefact-pvalue " + pcr_artefact_pvalue else "--no-pcr-artefact-test"} \
-            ~{if report_micro_alleles then "--report-micro-alleles --micro-allele-consensus-ratio " + micro_allele_consensus_ratio + " --micro-allele-min-reads " + micro_allele_min_reads else ""}
+            ~{if report_micro_alleles then "--report-micro-alleles --micro-allele-consensus-ratio " + micro_allele_consensus_ratio + " --micro-allele-min-reads " + micro_allele_min_reads else ""} \
+            "${sex_ploidy_args[@]}"
     >>>
     
     output {

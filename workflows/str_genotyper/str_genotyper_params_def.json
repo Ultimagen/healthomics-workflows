@@ -11,8 +11,12 @@
         "description": "CRAM index file (.crai)",
         "optional": false
     },
-    "STRGenotyper.haploid": {
-        "description": "Enable haploid mode: report single allele instead of diploid pairs. Use for X/Y chromosomes in males or haploid organisms.",
+    "STRGenotyper.is_paired_end": {
+        "description": "Enable paired-end mode: reconcile the two mates of each fragment into a single genotyping value (spanning mate wins; else longer estimate) and recover mate-anchored reads. Use for paired-end data. Default: off (single-end).",
+        "optional": true
+    },
+    "STRGenotyper.karyotype": {
+        "description": "Sample karyotype (XX, XY, X0, XXY, XYY, XXX, XXXY or UNDETERMINED). Only XY makes loci haploid: those on sex_chromosomes outside the genome's PAR regions. Overrides run_ploidy_estimation.",
         "optional": true
     },
     "STRGenotyper.max_repeat": {
@@ -59,10 +63,6 @@
         "description": "Whether to output summary per-locus CSV file. Set to false for large catalogs to reduce I/O.",
         "optional": true
     },
-    "STRGenotyper.paired_end": {
-        "description": "Enable paired-end mode: reconcile the two mates of each fragment into a single genotyping value (spanning mate wins; else longer estimate) and recover mate-anchored reads. Use for paired-end data. Default: off (single-end).",
-        "optional": true
-    },
     "STRGenotyper.pcr_artefact_pvalue": {
         "description": "Significance threshold for the artefact filter, 0 < pvalue < 1. Default: 0.01.",
         "optional": true
@@ -89,6 +89,14 @@
     },
     "STRGenotyper.report_micro_alleles": {
         "description": "Report micro-alleles (e.g. 15.3) for haploid loci when a partial-repeat insertion is present. REPCN stays the integer floor; the micro-allele decimal appears in the genotype (GT) and a new RCMA VCF/BED field. No-op for diploid loci. Default: off.",
+        "optional": true
+    },
+    "STRGenotyper.run_ploidy_estimation": {
+        "description": "Estimate the karyotype from the CRAM (estimate_ploidy --sex-only) when karyotype is not given. Default: false, so every locus is diploid.",
+        "optional": true
+    },
+    "STRGenotyper.sex_chromosomes": {
+        "description": "Sex chromosome names, used for ploidy estimation and haploid calling. Defaults support chr-prefixed and non-prefixed human references.",
         "optional": true
     },
     "STRGenotyper.spanning_flank_bases": {

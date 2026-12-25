@@ -25,6 +25,8 @@ version 1.0
 
 
 # CHANGELOG in reverse chronological order
+# 1.39.0 cn.mops runs in python (ugbio_cnv call_cohort_cnvs, same calls as the R scripts); the cohort is a
+#        parquet file.
 # 1.38.0: cohort-free depth CNV caller replaces cn.mops, CNVpytor and jalign as the default: no cohort, bedGraph or
 #        ploidy file needed; new filtering model; CNVpytor and jalign outputs removed (cn.mops outputs only with run_cnmops).
 #        The depth caller infers the sex chromosomes from depth, or takes the optional sex_karyotype.
@@ -54,7 +56,7 @@ import "single_sample_cnmops_CNV_calling.wdl" as SingleSampleCnmopsCNVCalling
 workflow GermlineCNVPipeline {
 
     input {
-        String pipeline_version = "1.38.1" # !UnusedDeclaration
+        String pipeline_version = "1.39.0" # !UnusedDeclaration
 
         String base_file_name
         File input_bam_file
@@ -128,10 +130,9 @@ workflow GermlineCNVPipeline {
                 'FilterVCF.blacklist_file',
                 'FilterVCF.custom_annotations',
                 'FilterVCF.disk_size',
-                "SingleSampleReadsCount.monitoring_script_input",
-                "SingleSampleReadsCount.Globals.glob",
                 'CnmopsCNVCalling.ProcessCnmopsCnvs.intersection_cutoff',
-                'CnmopsCNVCalling.ProcessCnmopsCnvs.cnv_lcr_file'
+                'CnmopsCNVCalling.ProcessCnmopsCnvs.cnv_lcr_file',
+                'CnmopsCNVCalling.CallCohortCnvs.memory_gb'
         ]}
     }
     parameter_meta {
@@ -221,7 +222,7 @@ workflow GermlineCNVPipeline {
             category: "input_optional"
         }
         cohort_reads_count_matrix_override: {
-            help: "cn.mops cohort reads count matrix (rds) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort",
+            help: "cn.mops cohort reads count matrix (parquet, ugbio_cnv build_cohort_counts) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort",
             type: "File",
             category: "input_optional"
         }
@@ -316,12 +317,12 @@ workflow GermlineCNVPipeline {
             type: "File",
             category: "output"
         }
-        combined_cnv_calls_bed_vcf: {
+        combined_cnv_calls_vcf: {
             help: "Final CNV calls in vcf format",
             type: "File",
             category: "output"
         }
-        combined_cnv_calls_bed_vcf_index: {
+        combined_cnv_calls_vcf_index: {
             help: "Index of the final CNV calls in vcf format",
             type: "File",
             category: "output"
@@ -513,31 +514,12 @@ workflow GermlineCNVPipeline {
     }
 
     if (run_cnmops) {
-        # cn.mops coverage: per-base depth of the reads with MAPQ >= cnmops_mapq (mate overlaps counted once), without
-        # the zero-depth intervals, as the coverage bedGraph of the sequencing data (the windowed output is not used)
-        call UGGeneralTasks.ExtractCoverageOverCramByLoci as CnmopsCoverage {
-            input:
-                window_size = 100000,
-                input_cram_bam = input_bam_file,
-                input_cram_bam_index = input_bam_file_index,
-                base_file_name = base_file_name + ".cnmops",
-                mapping_quality_threshold = cnmops_mapq,
-                references = reference,
-                docker = global.mosdepth_docker,
-                memory_gb = 8,
-                cpus = 4,
-                threads = 4,
-                fast_mode = false,
-                per_base_bedgraph = true,
-                preemptibles = preemptible_tries,
-                no_address = no_address,
-                monitoring_script = monitoring_script
-        }
-
+        # cn.mops coverage: per-base depth of the reads with MAPQ >= cnmops_mapq (mosdepth, mate overlaps counted once)
         call SingleSampleCnmopsCNVCalling.SingleSampleCnmopsCNVCalling as CnmopsCNVCalling {
             input:
                 base_file_name = base_file_name,
-                bed_graph = [select_first([CnmopsCoverage.per_base_bedgraph_file])],
+                input_bam_file = input_bam_file,
+                input_bam_file_index = input_bam_file_index,
                 cohort_reads_count_matrix_override = cohort_reads_count_matrix_override,
                 sample_name = ExtractSampleNameFlowOrder.sample_name,
                 reference_genome = reference_genome,
@@ -612,7 +594,7 @@ workflow GermlineCNVPipeline {
         "CLUSTER_SUPPORT", "BREAKPOINT_SOURCE", "BREAKPOINT_SUPPORT", "DEPTH_START", "DEPTH_END", "CNV_DEL_READS",
         "CNV_DUP_READS", "CNV_TOTAL_READS", "CNV_DEL_FRAC", "CNV_DUP_FRAC", "CNV_DEL_PAIRS", "CNV_DUP_PAIRS",
         "CNV_DEL_PAIRS_FRAC", "CNV_DUP_PAIRS_FRAC", "DEL_READS_MEDIAN_INSERT_SIZE", "DUP_READS_MEDIAN_INSERT_SIZE",
-        "DEL_PAIRS_MEDIAN_SPAN", "DUP_PAIRS_MEDIAN_SPAN"
+        "DEL_PAIRS_MEDIAN_SPAN", "DUP_PAIRS_MEDIAN_SPAN", "REF_REPEAT_FRAC"
     ]
     if (defined(filtering_model) && !skip_filtering) {
         call Filtering.FilterVCF {
@@ -661,12 +643,12 @@ workflow GermlineCNVPipeline {
         }
     }
 
-    File combined_cnv_calls_bed_vcf_ = select_first([CombineSVCNVCalls.output_vcf, CollapseCallset.output_vcf, RefineCNVBreakpoints.output_vcf])
-    File combined_cnv_calls_bed_vcf_index_ = select_first([CombineSVCNVCalls.output_vcf_index, CollapseCallset.output_vcf_index, RefineCNVBreakpoints.output_vcf_index])
+    File combined_cnv_calls_vcf_ = select_first([CombineSVCNVCalls.output_vcf, CollapseCallset.output_vcf, RefineCNVBreakpoints.output_vcf])
+    File combined_cnv_calls_vcf_index_ = select_first([CombineSVCNVCalls.output_vcf_index, CollapseCallset.output_vcf_index, RefineCNVBreakpoints.output_vcf_index])
 
     call CnvTasks.CnvVcfToBed {
         input:
-            input_cnv_vcf = combined_cnv_calls_bed_vcf_,
+            input_cnv_vcf = combined_cnv_calls_vcf_,
             base_file_name = base_file_name,
             docker = global.bcftools_docker,
             monitoring_script = monitoring_script,
@@ -679,8 +661,8 @@ workflow GermlineCNVPipeline {
     if (!skip_figure_generation_value && !defined(sv_calls_vcf)) {
         call CnvTasks.PlotCNVResults {
             input:
-                input_cnv_vcf = combined_cnv_calls_bed_vcf_,
-                input_cnv_vcf_index = combined_cnv_calls_bed_vcf_index_,
+                input_cnv_vcf = combined_cnv_calls_vcf_,
+                input_cnv_vcf_index = combined_cnv_calls_vcf_index_,
                 sample_norm_coverage_file = depth_all,
                 base_file_name = base_file_name,
                 docker = global.ugbio_cnv_docker,
@@ -691,7 +673,7 @@ workflow GermlineCNVPipeline {
     }
 
     if (create_md5_checksum_outputs) {
-        Array[File] output_files = [combined_cnv_calls_bed_vcf_, combined_cnv_calls_bed_vcf_index_]
+        Array[File] output_files = [combined_cnv_calls_vcf_, combined_cnv_calls_vcf_index_]
 
         scatter (file in output_files) {
             call UGGeneralTasks.ComputeMd5 as compute_md5 {
@@ -714,8 +696,8 @@ workflow GermlineCNVPipeline {
         File depth_cnv_calls_vcf = CallDepthCnvs.output_vcf
         File depth_cnv_calls_vcf_index = CallDepthCnvs.output_vcf_index
         File combined_cnv_calls_bed = CnvVcfToBed.output_cnv_bed
-        File combined_cnv_calls_bed_vcf = combined_cnv_calls_bed_vcf_
-        File combined_cnv_calls_bed_vcf_index = combined_cnv_calls_bed_vcf_index_
+        File combined_cnv_calls_vcf = combined_cnv_calls_vcf_
+        File combined_cnv_calls_vcf_index = combined_cnv_calls_vcf_index_
         File split_read_evidence = AnnotateWithSplitReadsInfo.evidence_bam
         File split_read_evidence_index = AnnotateWithSplitReadsInfo.evidence_bam_index
         File depth_coverage = depth_all

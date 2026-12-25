@@ -150,6 +150,16 @@ Runs pharmacogenomics analysis on several genes.
         <i>Array[Int]? </i> &mdash;
          GQ bins to use instead of a fixed resolution (overrides gq_resolution) <br />
 </p>
+<p name="PyPGx.EfficientDV.gvcf_disable_blocking_override">
+        <b>PyPGx.EfficientDV.gvcf_disable_blocking_override</b><br />
+        <i>Boolean? </i> &mdash;
+         Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false <br />
+</p>
+<p name="PyPGx.EfficientDV.hcr_gq_threshold_override">
+        <b>PyPGx.EfficientDV.hcr_gq_threshold_override</b><br />
+        <i>Int? </i> &mdash;
+         Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20) <br />
+</p>
 <p name="PyPGx.EfficientDV.output_realignment">
         <b>PyPGx.EfficientDV.output_realignment</b><br />
         <i>Boolean </i> &mdash;
@@ -213,12 +223,12 @@ Runs pharmacogenomics analysis on several genes.
 <p name="PyPGx.EfficientDV.sex_chromosomes">
         <b>PyPGx.EfficientDV.sex_chromosomes</b><br />
         <i>Array[String] </i> &mdash;
-         Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references. <br />
+         Sex chromosome names to exclude from autosomal ploidy baseline and to convert to haploid outside the PARs for XY samples. Defaults support chr-prefixed and non-prefixed human references. <br />
 </p>
 <p name="PyPGx.EfficientDV.strong_call_threshold">
         <b>PyPGx.EfficientDV.strong_call_threshold</b><br />
         <i>Float </i> &mdash;
-         call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result. <br />
+         call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result. <br />
 </p>
 <p name="PyPGx.EfficientDV.ensemble_reference_rows">
         <b>PyPGx.EfficientDV.ensemble_reference_rows</b><br />
@@ -340,7 +350,12 @@ Runs pharmacogenomics analysis on several genes.
 <p name="PyPGx.EfficientDV.model_serialized">
         <b>PyPGx.EfficientDV.model_serialized</b><br />
         <i>File? </i> &mdash;
-         Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass; GPU ensemble second-pass inference still requires model_onnx. <br />
+         Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the second pass. <br />
+</p>
+<p name="PyPGx.EfficientDV.model_serialized_second_pass">
+        <b>PyPGx.EfficientDV.model_serialized_second_pass</b><br />
+        <i>File? </i> &mdash;
+         Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2. <br />
 </p>
 <p name="PyPGx.EfficientDV.roh_blacklist_override">
         <b>PyPGx.EfficientDV.roh_blacklist_override</b><br />

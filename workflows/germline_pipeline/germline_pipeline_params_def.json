@@ -1,50 +1,46 @@
 {
-    "GermlinePipeline.CNV.CnmopsCNVCalling.SingleSampleReadsCount.ref_seq_names": {
-        "description": "Chromosome names for which reads counts will be calculated. Mutually exclusive with genome_windows",
-        "optional": true
-    },
-    "GermlinePipeline.CNV.CnmopsCNVCalling.SingleSampleReadsCount.window_length": {
-        "description": "Window lenght for which reads counts will be calculated for. Mutually exclusive with genome_windows",
-        "optional": true
-    },
-    "GermlinePipeline.CNV.CnmopsCNVCalling.cap_coverage_override": {
-        "description": "whether to cap extremely high average coverage windows to 2*cohort's average coverage quantile 99.9% value",
-        "optional": true
-    },
-    "GermlinePipeline.CNV.CnmopsCNVCalling.input_bam_file": {
-        "description": "Input sample BAM/CRAM file. one of the `input_bam_file`, `input_sample_reads_count` or `bed_graph` must be set",
-        "optional": true
-    },
-    "GermlinePipeline.CNV.CnmopsCNVCalling.input_bam_file_index": {
-        "description": "Input sample BAI/CRAI index file",
-        "optional": true
-    },
-    "GermlinePipeline.CNV.CnmopsCNVCalling.input_sample_reads_count": {
-        "description": "Inputs sample windowed coverage stored as GenomicRanges object in rds file. can be calculated using cn.mops::getReadCountsFromBAM R function.  one of the `input_bam_file`, `input_sample_reads_count` or `bed_graph` must be set",
-        "optional": true
-    },
-    "GermlinePipeline.CNV.CnmopsCNVCalling.save_csv_override": {
-        "description": "Whether to save sample reads counts/cohort including sample/cnmops output data in csv format (additionally to RDS format). Default is: False.",
-        "optional": true
-    },
-    "GermlinePipeline.CNV.CnmopsCNVCalling.save_hdf_override": {
-        "description": "Whether to save sample reads counts/cohort including sample/cnmops output data in hdf5 format (additionally to RDS format). Default is: False.",
-        "optional": true
-    },
-    "GermlinePipeline.CNV.CnmopsCoverage.merged_loci_bed": {
+    "GermlinePipeline.CNV.CnmopsCNVCalling.SampleCoverage.merged_loci_bed": {
         "description": "Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given.",
         "optional": true
     },
-    "GermlinePipeline.CNV.CnmopsCoverage.no_per_base": {
+    "GermlinePipeline.CNV.CnmopsCNVCalling.SampleCoverage.no_per_base": {
         "description": "When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs.",
+        "optional": true
+    },
+    "GermlinePipeline.CNV.CnmopsCNVCalling.bed_graph": {
+        "description": "Previously calculated input bedGraph files holding the coverage per base (outputs with the sequencing data); several files: their window means are summed. one of the `input_bam_file` or `bed_graph` must be set",
+        "optional": true
+    },
+    "GermlinePipeline.CNV.DepthTrack.keep_per_base": {
+        "description": "Output mosdepth's per-base depth (per_base_depth, e.g. for cn.mops); needs no_per_base false. Default false: the per-base file is deleted",
         "optional": true
     },
     "GermlinePipeline.CNV.DepthTrack.merged_loci_bed": {
         "description": "Loci for coverage extraction (BED or Picard interval list). Required unless window_size is given.",
         "optional": true
     },
-    "GermlinePipeline.CNV.DepthTrack.per_base_bedgraph": {
-        "description": "Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false",
+    "GermlinePipeline.MitoVariantCalling.HaplotypeSampling.kmer_length": {
+        "description": "K-mer length for KMC counting (default: 29)",
+        "optional": true
+    },
+    "GermlinePipeline.MitoVariantCalling.HaplotypeSampling.min_kmer_count": {
+        "description": "Minimum k-mer count threshold for sampling (default: 2)",
+        "optional": true
+    },
+    "GermlinePipeline.MitoVariantCalling.HaplotypeSampling.minimap2_preset": {
+        "description": "Minimap2 preset for alignment (default: asm5)",
+        "optional": true
+    },
+    "GermlinePipeline.MitoVariantCalling.HaplotypeSampling.step_size": {
+        "description": "Sliding window step size for seqkit (default: 50000)",
+        "optional": true
+    },
+    "GermlinePipeline.MitoVariantCalling.HaplotypeSampling.window_size": {
+        "description": "Sliding window size for seqkit (default: 50000)",
+        "optional": true
+    },
+    "GermlinePipeline.MitoVariantCalling.ScatterIntervalList.convert_to_bed": {
+        "description": "If true, convert interval_list files to BED format in addition to interval_list format",
         "optional": true
     },
     "GermlinePipeline.PGx.EfficientDV.HaplotypeSampling.kmer_length": {
@@ -127,6 +123,10 @@
         "description": "Override for gq resolution (default: 5)",
         "optional": true
     },
+    "GermlinePipeline.PGx.EfficientDV.gvcf_disable_blocking_override": {
+        "description": "Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false",
+        "optional": true
+    },
     "GermlinePipeline.PGx.EfficientDV.h_indel_allele_frequency_ratio": {
         "description": "Minimal ratio between the allele frequency in tumor and normal for h-indels for vcf filtering",
         "optional": true
@@ -151,6 +151,10 @@
         "description": "Any variant with QUAL < hard_qual_filter will be discarded from the VCF file",
         "optional": true
     },
+    "GermlinePipeline.PGx.EfficientDV.hcr_gq_threshold_override": {
+        "description": "Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20)",
+        "optional": true
+    },
     "GermlinePipeline.PGx.EfficientDV.include_reference_in_haplotypes": {
         "description": "Include the reference sequence in the sampled haplotypes",
         "optional": true
@@ -165,6 +169,10 @@
     },
     "GermlinePipeline.PGx.EfficientDV.log_make_examples_progress": {
         "description": "Cause make_examples to output detailed progress information (for debugging)",
+        "optional": true
+    },
+    "GermlinePipeline.PGx.EfficientDV.make_examples_image_encoding": {
+        "description": "Pileup image encoding written by make_examples: compact (lossless, smaller and faster) or raw. Optional, default compact. call_variants reads both",
         "optional": true
     },
     "GermlinePipeline.PGx.EfficientDV.max_reads_per_partition": {
@@ -199,12 +207,12 @@
         "description": "Minimal number of reads, that support a snp, required to  generate a candidate variant",
         "optional": true
     },
-    "GermlinePipeline.PGx.EfficientDV.model_is_gpu_ensemble": {
-        "description": "Use a dynamic ensemble_k ONNX model for both passes: call_variants freezes first-pass k to 1 and second-pass k to ensemble_size. Leave false for ordinary models to retain local second-pass subpasses.",
+    "GermlinePipeline.PGx.EfficientDV.model_serialized": {
+        "description": "Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the second pass.",
         "optional": true
     },
-    "GermlinePipeline.PGx.EfficientDV.model_serialized": {
-        "description": "Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass; GPU ensemble second-pass inference still requires model_onnx.",
+    "GermlinePipeline.PGx.EfficientDV.model_serialized_second_pass": {
+        "description": "Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2.",
         "optional": true
     },
     "GermlinePipeline.PGx.EfficientDV.no_address_override": {
@@ -284,7 +292,7 @@
         "optional": true
     },
     "GermlinePipeline.PGx.EfficientDV.sex_chromosomes": {
-        "description": "Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references.",
+        "description": "Sex chromosome names to exclude from autosomal ploidy baseline and to convert to haploid outside the PARs for XY samples. Defaults support chr-prefixed and non-prefixed human references.",
         "optional": true
     },
     "GermlinePipeline.PGx.EfficientDV.show_bg_fields": {
@@ -296,7 +304,7 @@
         "optional": true
     },
     "GermlinePipeline.PGx.EfficientDV.strong_call_threshold": {
-        "description": "call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
+        "description": "call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
         "optional": true
     },
     "GermlinePipeline.PGx.EfficientDV.trim_soft_clips": {
@@ -400,7 +408,7 @@
         "optional": true
     },
     "GermlinePipeline.SegDup.DV.ensemble_size": {
-        "description": "Second-pass GPU ensemble k when model_is_gpu_ensemble is true, otherwise number of local subpasses. Values <= 1 disable second-pass inference; values >= 2 enable it.",
+        "description": "Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses.",
         "optional": true
     },
     "GermlinePipeline.SegDup.DV.germline_vcf": {
@@ -413,6 +421,10 @@
     },
     "GermlinePipeline.SegDup.DV.gq_resolution_override": {
         "description": "Override for gq resolution (default: 5)",
+        "optional": true
+    },
+    "GermlinePipeline.SegDup.DV.gvcf_disable_blocking_override": {
+        "description": "Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false",
         "optional": true
     },
     "GermlinePipeline.SegDup.DV.h_indel_allele_frequency_ratio": {
@@ -439,6 +451,10 @@
         "description": "Any variant with QUAL < hard_qual_filter will be discarded from the VCF file",
         "optional": true
     },
+    "GermlinePipeline.SegDup.DV.hcr_gq_threshold_override": {
+        "description": "Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20)",
+        "optional": true
+    },
     "GermlinePipeline.SegDup.DV.include_reference_in_haplotypes": {
         "description": "Include the reference sequence in the sampled haplotypes",
         "optional": true
@@ -453,6 +469,10 @@
     },
     "GermlinePipeline.SegDup.DV.log_make_examples_progress": {
         "description": "Cause make_examples to output detailed progress information (for debugging)",
+        "optional": true
+    },
+    "GermlinePipeline.SegDup.DV.make_examples_image_encoding": {
+        "description": "Pileup image encoding written by make_examples: compact (lossless, smaller and faster) or raw. Optional, default compact. call_variants reads both",
         "optional": true
     },
     "GermlinePipeline.SegDup.DV.max_reads_per_partition": {
@@ -495,8 +515,8 @@
         "description": "Minimal snp variant quality in order to be labeled as PASS",
         "optional": true
     },
-    "GermlinePipeline.SegDup.DV.model_is_gpu_ensemble": {
-        "description": "Use a dynamic ensemble_k ONNX model for both passes: call_variants freezes first-pass k to 1 and second-pass k to ensemble_size. Leave false for ordinary models to retain local second-pass subpasses.",
+    "GermlinePipeline.SegDup.DV.model_serialized_second_pass": {
+        "description": "Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2.",
         "optional": true
     },
     "GermlinePipeline.SegDup.DV.no_address_override": {
@@ -580,7 +600,7 @@
         "optional": true
     },
     "GermlinePipeline.SegDup.DV.sex_chromosomes": {
-        "description": "Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references.",
+        "description": "Sex chromosome names to exclude from autosomal ploidy baseline and to convert to haploid outside the PARs for XY samples. Defaults support chr-prefixed and non-prefixed human references.",
         "optional": true
     },
     "GermlinePipeline.SegDup.DV.show_bg_fields": {
@@ -592,7 +612,7 @@
         "optional": true
     },
     "GermlinePipeline.SegDup.DV.strong_call_threshold": {
-        "description": "call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
+        "description": "call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
         "optional": true
     },
     "GermlinePipeline.SegDup.DV.trim_soft_clips": {
@@ -652,11 +672,11 @@
         "optional": true
     },
     "GermlinePipeline.annotate_variants_cpu_override": {
-        "description": "cpu override for annotate_variants task",
+        "description": "CPUs (parallel annotation processes) of the SvAnnotate task. Default 8",
         "optional": true
     },
     "GermlinePipeline.annotate_variants_memory_override": {
-        "description": "memory override for annotate_variants task",
+        "description": "memory override (GB) of the SvAnnotate task. Default 2 x CPUs + 8",
         "optional": true
     },
     "GermlinePipeline.annotation_intervals": {
@@ -676,7 +696,7 @@
         "optional": true
     },
     "GermlinePipeline.base_file_name": {
-        "description": "(shared: VariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Prefix for name of all output files",
+        "description": "(shared: VariantCalling, MitoVariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Prefix for name of all output files",
         "optional": false
     },
     "GermlinePipeline.blacklist_bed": {
@@ -716,7 +736,7 @@
         "optional": true
     },
     "GermlinePipeline.cloud_provider_override": {
-        "description": "(shared: VariantCalling, CNV, SV, HLA, PGx, SegDup) cloud_provider_override",
+        "description": "(shared: VariantCalling, MitoVariantCalling, CNV, SV, HLA, PGx, SegDup) cloud_provider_override",
         "optional": true
     },
     "GermlinePipeline.cn_model": {
@@ -752,7 +772,7 @@
         "optional": true
     },
     "GermlinePipeline.cohort_reads_count_matrix_override": {
-        "description": "cn.mops cohort reads count matrix (rds) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort",
+        "description": "cn.mops cohort reads count matrix (parquet, ugbio_cnv build_cohort_counts) instead of the genome's cnv_normalization_cohort, e.g. an updated cohort",
         "optional": true
     },
     "GermlinePipeline.config_file_string": {
@@ -760,7 +780,7 @@
         "optional": true
     },
     "GermlinePipeline.convert_vcf_format_memory_override": {
-        "description": "memory override for convert_vcf_format task",
+        "description": "memory override (GB) of the ConvertVcfFormat task. Default 6",
         "optional": true
     },
     "GermlinePipeline.create_assembly_memory_override": {
@@ -796,12 +816,12 @@
         "optional": true
     },
     "GermlinePipeline.dv_ensemble_size": {
-        "description": "(VariantCalling) Second-pass GPU ensemble k when model_is_gpu_ensemble is true, otherwise number of local subpasses. Values <= 1 disable second-pass inference; values >= 2 enable it.",
+        "description": "(VariantCalling) Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses.",
         "optional": true
     },
     "GermlinePipeline.dv_keep_duplicates": {
         "description": "(VariantCalling) Keep duplicated reads in the images. Do not use in high depth samples (e.g. WES).",
-        "optional": false
+        "optional": true
     },
     "GermlinePipeline.dv_max_reads_per_partition": {
         "description": "(VariantCalling) Maximal number of reads that are stored in memory when analyzing an active region",
@@ -836,11 +856,11 @@
         "optional": true
     },
     "GermlinePipeline.dv_model_onnx": {
-        "description": "(VariantCalling) ONNX model used to build a TensorRT inference engine. Required unless model_serialized is supplied.",
+        "description": "(VariantCalling) ONNX model used to build the TensorRT engine. Required unless model_serialized is supplied (and, if ensemble_size >= 2, unless model_serialized_second_pass is). Ensemble mode is derived from it.",
         "optional": true
     },
     "GermlinePipeline.dv_model_serialized": {
-        "description": "(VariantCalling) Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass; GPU ensemble second-pass inference still requires model_onnx.",
+        "description": "(VariantCalling) Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the second pass.",
         "optional": true
     },
     "GermlinePipeline.dv_num_shards": {
@@ -896,7 +916,7 @@
         "optional": true
     },
     "GermlinePipeline.germline_link_variants_memory_override": {
-        "description": "memory override for germline_link_variants task",
+        "description": "memory override (GB) of the GermlineLinkVariants task. Default 6",
         "optional": true
     },
     "GermlinePipeline.germline_vcf": {
@@ -915,8 +935,8 @@
         "description": "Override for gq resolution (default: 5)",
         "optional": true
     },
-    "GermlinePipeline.gridss_metrics_interval": {
-        "description": "Interval for collecting gridss metrics",
+    "GermlinePipeline.gvcf_disable_blocking_override": {
+        "description": "Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false",
         "optional": true
     },
     "GermlinePipeline.h_indel_allele_frequency_ratio": {
@@ -925,10 +945,6 @@
     },
     "GermlinePipeline.h_indel_vaf_to_pass": {
         "description": "Minimal variant allele frequency for h-indels to not filter out by allele frequency ratio",
-        "optional": true
-    },
-    "GermlinePipeline.haploid": {
-        "description": "Enable haploid mode: report single allele instead of diploid pairs. Use for X/Y chromosomes in males or haploid organisms.",
         "optional": true
     },
     "GermlinePipeline.haplotype_alignment_reference_fasta": {
@@ -945,6 +961,10 @@
     },
     "GermlinePipeline.hard_qual_filter": {
         "description": "Any variant with QUAL < hard_qual_filter will be discarded from the VCF file",
+        "optional": true
+    },
+    "GermlinePipeline.hcr_gq_threshold_override": {
+        "description": "Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20)",
         "optional": true
     },
     "GermlinePipeline.hla_preemptible_tries_override": {
@@ -1000,7 +1020,11 @@
         "optional": true
     },
     "GermlinePipeline.is_paired_end": {
-        "description": "Input reads are paired-end: read-pair scoring in SV haplotype rematching and discordant-pair CNV candidates",
+        "description": "Input reads are paired-end: read-pair scoring in SV haplotype rematching, discordant-pair CNV candidates and STR paired-end genotyping",
+        "optional": true
+    },
+    "GermlinePipeline.karyotype": {
+        "description": "Sample karyotype (XX, XY, X0, XXY, XYY, XXX, XXXY or UNDETERMINED). Only XY makes loci haploid: those on sex_chromosomes outside the genome's PAR regions. Overrides run_ploidy_estimation.",
         "optional": true
     },
     "GermlinePipeline.known_hotspot_file": {
@@ -1009,6 +1033,10 @@
     },
     "GermlinePipeline.log_make_examples_progress": {
         "description": "Cause make_examples to output detailed progress information (for debugging)",
+        "optional": true
+    },
+    "GermlinePipeline.make_examples_image_encoding": {
+        "description": "Pileup image encoding written by make_examples: compact (lossless, smaller and faster) or raw. Optional, default compact. call_variants reads both",
         "optional": true
     },
     "GermlinePipeline.make_gvcf": {
@@ -1107,12 +1135,356 @@
         "description": "Minimum length (bp) of the SV DEL / DUP calls merged with the CNV calls when sv_calls_vcf is given; shorter SV calls are kept unmerged. Default is 500, the minimum CNV call length",
         "optional": true
     },
-    "GermlinePipeline.model_is_gpu_ensemble": {
-        "description": "Use a dynamic ensemble_k ONNX model for both passes: call_variants freezes first-pass k to 1 and second-pass k to ensemble_size. Leave false for ordinary models to retain local second-pass subpasses.",
+    "GermlinePipeline.model_serialized_second_pass": {
+        "description": "Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2.",
         "optional": true
     },
     "GermlinePipeline.monitoring_script_input": {
-        "description": "(shared: VariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Monitoring script override for AWS HealthOmics workflow templates multi-region support",
+        "description": "(shared: VariantCalling, MitoVariantCalling, CNV, SV, STR, HLA, PGx, SegDup) Monitoring script override for AWS HealthOmics workflow templates multi-region support",
+        "optional": true
+    },
+    "GermlinePipeline.mt_active_areas_min_base_quality": {
+        "description": "(MitoVariantCalling) Minimum base quality for active areas detection",
+        "optional": true
+    },
+    "GermlinePipeline.mt_add_ins_size_channel": {
+        "description": "(MitoVariantCalling) Use a channel with the insertion size (depends on the model).",
+        "optional": false
+    },
+    "GermlinePipeline.mt_allele_frequency_ratio": {
+        "description": "(MitoVariantCalling) Minimal ratio between the allele frequency in tumor and normal for non h indels and snvs, for vcf filtering",
+        "optional": true
+    },
+    "GermlinePipeline.mt_annotation_intervals": {
+        "description": "(MitoVariantCalling) List of bed files for VCF annotation",
+        "optional": true
+    },
+    "GermlinePipeline.mt_background_cram_files": {
+        "description": "(MitoVariantCalling) Background (normal sample) cram files for somatic calling",
+        "optional": true
+    },
+    "GermlinePipeline.mt_background_cram_index_files": {
+        "description": "(MitoVariantCalling) Background (normal sample) cram index files for somatic calling",
+        "optional": true
+    },
+    "GermlinePipeline.mt_call_variants_cpus": {
+        "description": "(MitoVariantCalling) Number of CPUs for call_variants",
+        "optional": true
+    },
+    "GermlinePipeline.mt_call_variants_gpu_type_override": {
+        "description": "(MitoVariantCalling) Pin AWS HealthOmics UGCallVariants to a single GPU tier (e.g. 'nvidia-tesla-t4', 'nvidia-tesla-a10g', 'nvidia-l4') instead of the L4->A10G->T4 fallback cascade; the pinned tier is retried up to 3 times for capacity. Leave unset for...",
+        "optional": true
+    },
+    "GermlinePipeline.mt_call_variants_gpus": {
+        "description": "(MitoVariantCalling) Number of GPUs for call_variants",
+        "optional": true
+    },
+    "GermlinePipeline.mt_call_variants_threads": {
+        "description": "(MitoVariantCalling) Number of decompression threads for call_variants",
+        "optional": true
+    },
+    "GermlinePipeline.mt_call_variants_uncompr_buf_size_gb": {
+        "description": "(MitoVariantCalling) Memory-sizing factor in GB per inference thread. It is retained for task memory allocation and is not passed to call_variants.",
+        "optional": true
+    },
+    "GermlinePipeline.mt_cap_at_optimal_coverage": {
+        "description": "(MitoVariantCalling) Defines downsampling behavior. When false, then the reads are downsampled such that the average coverage equals \"optimal coverage\". When true, each position is downsampled to \"optimal coverage\".",
+        "optional": false
+    },
+    "GermlinePipeline.mt_dbg_min_base_quality": {
+        "description": "(MitoVariantCalling) Minimal base quality for local assembly of haplotypes",
+        "optional": true
+    },
+    "GermlinePipeline.mt_diploid_sampling_in_haplotypes": {
+        "description": "(MitoVariantCalling) Use diploid sampling strategy for haplotype selection",
+        "optional": true
+    },
+    "GermlinePipeline.mt_dummy_input_for_call_caching": {
+        "description": "mt_dummy_input_for_call_caching",
+        "optional": true
+    },
+    "GermlinePipeline.mt_ensemble_reference_rows": {
+        "description": "(MitoVariantCalling) Reference rows per band, passed to call_variants as --second-pass-reference-lines",
+        "optional": true
+    },
+    "GermlinePipeline.mt_ensemble_size": {
+        "description": "(MitoVariantCalling) Enables second-pass (ensemble) inference when >= 2 (<= 1 disables). GPU ensemble model (ONNX with 'ensemble_k' input): ensemble k (max 20); otherwise: number of local shuffled second-pass subpasses.",
+        "optional": true
+    },
+    "GermlinePipeline.mt_germline_vcf": {
+        "description": "(MitoVariantCalling) Germline vcf file in order to generate haplotypes that incorporate germline variants",
+        "optional": true
+    },
+    "GermlinePipeline.mt_gq_bins": {
+        "description": "(MitoVariantCalling) GQ bins to use instead of a fixed resolution (overrides gq_resolution)",
+        "optional": true
+    },
+    "GermlinePipeline.mt_gq_resolution_override": {
+        "description": "(MitoVariantCalling) Override for gq resolution (default: 5)",
+        "optional": true
+    },
+    "GermlinePipeline.mt_gvcf_disable_blocking_override": {
+        "description": "(MitoVariantCalling) Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf....",
+        "optional": true
+    },
+    "GermlinePipeline.mt_h_indel_allele_frequency_ratio": {
+        "description": "(MitoVariantCalling) Minimal ratio between the allele frequency in tumor and normal for h-indels for vcf filtering",
+        "optional": true
+    },
+    "GermlinePipeline.mt_h_indel_vaf_to_pass": {
+        "description": "(MitoVariantCalling) Minimal variant allele frequency for h-indels to not filter out by allele frequency ratio",
+        "optional": true
+    },
+    "GermlinePipeline.mt_haplotype_alignment_reference_fasta": {
+        "description": "(MitoVariantCalling) Reference FASTA that haplotype sampling aligns the sampled haplotypes to (default: the main reference). Use the reference the model's training haplotypes were aligned to (e.g. GRCh38_GIABv3.fasta)",
+        "optional": true
+    },
+    "GermlinePipeline.mt_haplotype_alignment_reference_fasta_index": {
+        "description": "(MitoVariantCalling) Index (.fai) of haplotype_alignment_reference_fasta",
+        "optional": true
+    },
+    "GermlinePipeline.mt_haplotype_minimap_extra_args": {
+        "description": "(MitoVariantCalling) Extra minimap2 arguments for haplotype sampling, appended after -x asm5 (default: '-A2 -B6 -O6 -E1', the make_examples --haps-sw-params 10,-128,-30,-30,-5 scoring divided by 5). Set to '' for the plain asm5 scoring",
+        "optional": true
+    },
+    "GermlinePipeline.mt_hard_qual_filter": {
+        "description": "(MitoVariantCalling) Any variant with QUAL < hard_qual_filter will be discarded from the VCF file",
+        "optional": true
+    },
+    "GermlinePipeline.mt_hcr_gq_threshold_override": {
+        "description": "(MitoVariantCalling) Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20)",
+        "optional": true
+    },
+    "GermlinePipeline.mt_include_reference_in_haplotypes": {
+        "description": "(MitoVariantCalling) Include the reference sequence in the sampled haplotypes",
+        "optional": true
+    },
+    "GermlinePipeline.mt_input_flow_order": {
+        "description": "(MitoVariantCalling) Flow order. If not provided, it will be extracted from the CRAM header",
+        "optional": true
+    },
+    "GermlinePipeline.mt_intervals_string": {
+        "description": "(MitoVariantCalling) Regions for variant calling, in the format chrom:start-end. Multiple regions are separated by semi-colon. Takes precedence over override_target_intervals.",
+        "optional": true
+    },
+    "GermlinePipeline.mt_keep_duplicates": {
+        "description": "(MitoVariantCalling) Keep duplicated reads in the images. Do not use in high depth samples (e.g. WES).",
+        "optional": true
+    },
+    "GermlinePipeline.mt_log_make_examples_progress": {
+        "description": "(MitoVariantCalling) Cause make_examples to output detailed progress information (for debugging)",
+        "optional": true
+    },
+    "GermlinePipeline.mt_make_examples_image_encoding": {
+        "description": "(MitoVariantCalling) Pileup image encoding written by make_examples: compact (lossless, smaller and faster) or raw. Optional, default compact. call_variants reads both",
+        "optional": true
+    },
+    "GermlinePipeline.mt_make_gvcf": {
+        "description": "(MitoVariantCalling) Whether to generate a gvcf. Default: False",
+        "optional": true
+    },
+    "GermlinePipeline.mt_max_reads_per_partition": {
+        "description": "(MitoVariantCalling) Maximal number of reads that are stored in memory when analyzing an active region",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_base_quality": {
+        "description": "(MitoVariantCalling) Minimal base quality for candidate generation",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_fraction_hmer_indels": {
+        "description": "(MitoVariantCalling) Minimal fraction of reads, that support an h-mer indel, required to generate a candidate variant",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_fraction_non_hmer_indels": {
+        "description": "(MitoVariantCalling) Minimal fraction of reads, that support a non-h-mer indel, required to generate a candidate variant",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_fraction_single_strand_non_snps": {
+        "description": "(MitoVariantCalling) In active region detection, in case single_strand_filter is set to true, keep only non snps candidates that have at least min_fraction_single_strand_non_snps fraction",
+        "optional": false
+    },
+    "GermlinePipeline.mt_min_fraction_snps": {
+        "description": "(MitoVariantCalling) Minimal fraction of reads, that support a snp, required to generate a candidate variant",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_hmer_plus_one_candidate": {
+        "description": "(MitoVariantCalling) Minimal hmer length, above which more 1-bp insertion candidates are generated, provided they also meet allele frequency conditions",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_mapping_quality": {
+        "description": "(MitoVariantCalling) Minimum mapping quality for reads to appear in pileup images (input to CNN) and to be considered as supporting an alt-allele in candidate generation",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_read_count_hmer_indels": {
+        "description": "(MitoVariantCalling) Minimal number of reads, that support an h-mer indel, required to generate a candidate variant",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_read_count_non_hmer_indels": {
+        "description": "(MitoVariantCalling) Minimal number of reads, that support a non-h-mer indel, required to generate a candidate variant",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_read_count_snps": {
+        "description": "(MitoVariantCalling) Minimal number of reads, that support a snp, required to generate a candidate variant",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_variant_quality_exome_hmer_indels": {
+        "description": "(MitoVariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_variant_quality_hmer_indels": {
+        "description": "(MitoVariantCalling) Minimal h-mer indel quality in order to be labeled as PASS",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_variant_quality_non_hmer_indels": {
+        "description": "(MitoVariantCalling) Minimal non-h-mer indel quality in order to be labeled as PASS",
+        "optional": true
+    },
+    "GermlinePipeline.mt_min_variant_quality_snps": {
+        "description": "(MitoVariantCalling) Minimal snp variant quality in order to be labeled as PASS",
+        "optional": true
+    },
+    "GermlinePipeline.mt_model_onnx": {
+        "description": "(MitoVariantCalling) ONNX model used to build the TensorRT engine. Required unless model_serialized is supplied (and, if ensemble_size >= 2, unless model_serialized_second_pass is). Ensemble mode is derived from it.",
+        "optional": true
+    },
+    "GermlinePipeline.mt_model_serialized": {
+        "description": "(MitoVariantCalling) Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the...",
+        "optional": true
+    },
+    "GermlinePipeline.mt_model_serialized_second_pass": {
+        "description": "(MitoVariantCalling) Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2.",
+        "optional": true
+    },
+    "GermlinePipeline.mt_normalize_strand_bias": {
+        "description": "(MitoVariantCalling) Whether to normalize the strand bias in the images. This is useful for WES calling, where target enrichment may introduce strand bias between alleles.",
+        "optional": true
+    },
+    "GermlinePipeline.mt_num_haplotypes": {
+        "description": "(MitoVariantCalling) Number of haplotypes in the pangenome haplotype CRAM. Also determines the haplotype band height in the pileup image.",
+        "optional": true
+    },
+    "GermlinePipeline.mt_num_shards": {
+        "description": "(MitoVariantCalling) Maximal number of intervals the genome is broken into when parallelizing the make_examples step",
+        "optional": false
+    },
+    "GermlinePipeline.mt_optimal_coverages": {
+        "description": "(MitoVariantCalling) Each sample is downsampled to the \"optimal coverage\" (dictated by the coverage of the training set). Downsampling method is determined by cap_at_optimal_coverage.",
+        "optional": false
+    },
+    "GermlinePipeline.mt_optimization_level": {
+        "description": "(MitoVariantCalling) TensorRT builder optimization level (0-5) used by call_variants when building the engine. Defaults to 1 for germline and 5 for somatic runs.",
+        "optional": true
+    },
+    "GermlinePipeline.mt_output_call_variants_tfrecords": {
+        "description": "(MitoVariantCalling) Output TFRecords produced by call_variants",
+        "optional": true
+    },
+    "GermlinePipeline.mt_output_realignment": {
+        "description": "(MitoVariantCalling) Output haplotypes and re-aligned reads to a bam file. Default: false.",
+        "optional": true
+    },
+    "GermlinePipeline.mt_override_target_intervals": {
+        "description": "(MitoVariantCalling) Override default genome-specific target intervals. If not provided, uses genome-specific default intervals.",
+        "optional": true
+    },
+    "GermlinePipeline.mt_p_error": {
+        "description": "(MitoVariantCalling) Basecalling error for reference confidence model in gvcf",
+        "optional": true
+    },
+    "GermlinePipeline.mt_pangenome_haplotypes": {
+        "description": "(MitoVariantCalling) Optional pangenome haplotypes cram file",
+        "optional": true
+    },
+    "GermlinePipeline.mt_pangenome_haplotypes_index": {
+        "description": "(MitoVariantCalling) Optional pangenome haplotypes cram index file",
+        "optional": true
+    },
+    "GermlinePipeline.mt_preemptible_tries": {
+        "description": "(MitoVariantCalling) Number of preemptible tries",
+        "optional": false
+    },
+    "GermlinePipeline.mt_prioritize_alt_supporting_reads": {
+        "description": "(MitoVariantCalling) Generate an image with all available alt-supporting reads, and only then add non-supporting reads",
+        "optional": true
+    },
+    "GermlinePipeline.mt_prioritize_high_quality_reads": {
+        "description": "(MitoVariantCalling) When min-mapq=0, add mapq=0 reads last, only filling remaining image capacity after high-mapq reads",
+        "optional": true
+    },
+    "GermlinePipeline.mt_recalibrate_vaf": {
+        "description": "(MitoVariantCalling) Whether to recalculate the variant allele frequency on the PASS variants, improves over the naive VAF calculate of DeepVariant (somatic calling only)",
+        "optional": true
+    },
+    "GermlinePipeline.mt_ref_dbsnp": {
+        "description": "(MitoVariantCalling) DbSNP vcf for the annotation of known variants",
+        "optional": true
+    },
+    "GermlinePipeline.mt_ref_dbsnp_index": {
+        "description": "(MitoVariantCalling) DbSNP vcf index",
+        "optional": true
+    },
+    "GermlinePipeline.mt_ref_gbz_for_haplotypes": {
+        "description": "(MitoVariantCalling) Pangenome GBZ index file for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
+        "optional": true
+    },
+    "GermlinePipeline.mt_ref_hapl": {
+        "description": "(MitoVariantCalling) Pre-computed haplotype index file (.hapl) for haplotype sampling (required if run_haplotype_sampling is true and pangenome_haplotypes is not provided)",
+        "optional": true
+    },
+    "GermlinePipeline.mt_roh_af_default": {
+        "description": "(MitoVariantCalling) Alternate allele frequency assumed for every marker by the ROH caller, in place of a population frequency table",
+        "optional": true
+    },
+    "GermlinePipeline.mt_roh_blacklist_override": {
+        "description": "(MitoVariantCalling) BED of alignment-artefact regions to exclude from the reported runs of homozygosity, overriding the genome default (ENCODE blacklist v2)",
+        "optional": true
+    },
+    "GermlinePipeline.mt_run_haplotype_sampling": {
+        "description": "(MitoVariantCalling) Whether to run haplotype sampling to create pangenome haplotypes. Default: false",
+        "optional": true
+    },
+    "GermlinePipeline.mt_run_roh": {
+        "description": "(MitoVariantCalling) Whether to call runs of homozygosity (ROH). Enabled by default in the germline WGS use-cases, off otherwise. Requires a reference genome that has a roh_blacklist resource (the hg38 builds and b37) unless roh_blacklist_override is given",
+        "optional": true
+    },
+    "GermlinePipeline.mt_scatter_intervals_break": {
+        "description": "(MitoVariantCalling) The length of the intervals for parallelization are multiples of scatter_intervals_break. This is also the maximal length of the intervals.",
+        "optional": true
+    },
+    "GermlinePipeline.mt_single_strand_filter": {
+        "description": "(MitoVariantCalling) Whether to filter out non snp candidates that are on a single strand. Reduces the number of candidates and hence the cost. Most useful for somatic calling.",
+        "optional": false
+    },
+    "GermlinePipeline.mt_strand_bias_normalization_thresholds": {
+        "description": "(MitoVariantCalling) Thresholds for strand bias normalization. The first value is the lowest strand bias (further from 1:1) to normalize, the second value is the highest strand bias (closest to 1:1) to normalize",
+        "optional": true
+    },
+    "GermlinePipeline.mt_strong_call_threshold": {
+        "description": "(MitoVariantCalling) call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass...",
+        "optional": true
+    },
+    "GermlinePipeline.mt_trim_soft_clips": {
+        "description": "(MitoVariantCalling) Trim soft-clipped bases from pileup images",
+        "optional": true
+    },
+    "GermlinePipeline.mt_ug_call_variants_extra_mem": {
+        "description": "(MitoVariantCalling) Additional task memory in GB for call_variants",
+        "optional": true
+    },
+    "GermlinePipeline.mt_ug_make_examples_cpus_override": {
+        "description": "(MitoVariantCalling) CPU number override for make_examples step",
+        "optional": true
+    },
+    "GermlinePipeline.mt_ug_make_examples_extra_args": {
+        "description": "(MitoVariantCalling) Additional arguments for make-examples tool",
+        "optional": true
+    },
+    "GermlinePipeline.mt_ug_make_examples_memory_override": {
+        "description": "(MitoVariantCalling) Memory override for make_examples step",
+        "optional": true
+    },
+    "GermlinePipeline.mt_ug_post_processing_extra_args": {
+        "description": "(MitoVariantCalling) Additional arguments for post-processing",
         "optional": true
     },
     "GermlinePipeline.n_threads": {
@@ -1120,7 +1492,7 @@
         "optional": true
     },
     "GermlinePipeline.no_address_override": {
-        "description": "(shared: VariantCalling, CNV, HLA, PGx) Whether to disable assigning external IP addresses to VMs (relevant for Google)",
+        "description": "(shared: VariantCalling, MitoVariantCalling, CNV, HLA, PGx) Whether to disable assigning external IP addresses to VMs (relevant for Google)",
         "optional": true
     },
     "GermlinePipeline.normalize_strand_bias": {
@@ -1157,10 +1529,6 @@
     },
     "GermlinePipeline.p_error": {
         "description": "Basecalling error for reference confidence model in gvcf",
-        "optional": true
-    },
-    "GermlinePipeline.paired_end": {
-        "description": "Enable paired-end mode: reconcile the two mates of each fragment into a single genotyping value (spanning mate wins; else longer estimate) and recover mate-anchored reads. Use for paired-end data. Default: off (single-end).",
         "optional": true
     },
     "GermlinePipeline.pangenome_haplotypes": {
@@ -1343,12 +1711,16 @@
         "description": "Run HLA/KIR genotyping",
         "optional": true
     },
+    "GermlinePipeline.run_mito_variant_calling": {
+        "description": "Run mitochondrial (chrM) SNV/indel calling: a second EfficientDV run with the Mitochondria germline use case, restricted to chrM. The whole-genome calling intervals exclude chrM",
+        "optional": true
+    },
     "GermlinePipeline.run_pgx": {
         "description": "Run pharmacogenomics (PyPGx) analysis",
         "optional": true
     },
     "GermlinePipeline.run_ploidy_estimation": {
-        "description": "Run VCF-based ploidy estimation and chrX/Y haploid conversion for germline samples. Default: false; enabled by germline use cases.",
+        "description": "Run ploidy estimation: VCF-based in VariantCalling (chrX/Y haploid conversion) and CRAM-based (sex only) in STR (XY: chrX/chrY loci outside the PARs called haploid). Default: false; enabled by germline use cases.",
         "optional": true
     },
     "GermlinePipeline.run_roh": {
@@ -1392,7 +1764,7 @@
         "optional": true
     },
     "GermlinePipeline.sex_chromosomes": {
-        "description": "Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references.",
+        "description": "Sex chromosome names for ploidy estimation (VariantCalling, STR) and STR haploid calling. Defaults support chr-prefixed and non-prefixed human references.",
         "optional": true
     },
     "GermlinePipeline.sex_karyotype": {
@@ -1428,7 +1800,7 @@
         "optional": true
     },
     "GermlinePipeline.strong_call_threshold": {
-        "description": "call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
+        "description": "call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
         "optional": true
     },
     "GermlinePipeline.sv_calls_vcf": {
@@ -1456,7 +1828,7 @@
         "optional": true
     },
     "GermlinePipeline.sv_num_shards": {
-        "description": "(SV) Relevant for scatter tasks, which are CreateAssembly and gridss.AnnotateVariants",
+        "description": "(SV) Relevant for scatter tasks, which are CreateAssembly and MatchReadsToHaplotypes",
         "optional": true
     },
     "GermlinePipeline.sv_preemptible_tries_override": {

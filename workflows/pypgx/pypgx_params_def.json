@@ -79,6 +79,10 @@
         "description": "Override for gq resolution (default: 5)",
         "optional": true
     },
+    "PyPGx.EfficientDV.gvcf_disable_blocking_override": {
+        "description": "Disable gVCF reference blocks: output a base-pair-resolution gVCF, one record per position (GT:DP:GQ:PL, unbinned GQ). gq_resolution_override and gq_bins are ignored. Much larger output (~35 GB for 30x WG). Requires make_gvcf. Default: false",
+        "optional": true
+    },
     "PyPGx.EfficientDV.h_indel_allele_frequency_ratio": {
         "description": "Minimal ratio between the allele frequency in tumor and normal for h-indels for vcf filtering",
         "optional": true
@@ -103,6 +107,10 @@
         "description": "Any variant with QUAL < hard_qual_filter will be discarded from the VCF file",
         "optional": true
     },
+    "PyPGx.EfficientDV.hcr_gq_threshold_override": {
+        "description": "Minimum GQ for a gVCF interval to enter the HCR BED, in post-processing and in the chrX/Y haploid conversion (default: 20)",
+        "optional": true
+    },
     "PyPGx.EfficientDV.include_reference_in_haplotypes": {
         "description": "Include the reference sequence in the sampled haplotypes",
         "optional": true
@@ -117,6 +125,10 @@
     },
     "PyPGx.EfficientDV.log_make_examples_progress": {
         "description": "Cause make_examples to output detailed progress information (for debugging)",
+        "optional": true
+    },
+    "PyPGx.EfficientDV.make_examples_image_encoding": {
+        "description": "Pileup image encoding written by make_examples: compact (lossless, smaller and faster) or raw. Optional, default compact. call_variants reads both",
         "optional": true
     },
     "PyPGx.EfficientDV.max_reads_per_partition": {
@@ -151,12 +163,12 @@
         "description": "Minimal number of reads, that support a snp, required to  generate a candidate variant",
         "optional": true
     },
-    "PyPGx.EfficientDV.model_is_gpu_ensemble": {
-        "description": "Use a dynamic ensemble_k ONNX model for both passes: call_variants freezes first-pass k to 1 and second-pass k to ensemble_size. Leave false for ordinary models to retain local second-pass subpasses.",
+    "PyPGx.EfficientDV.model_serialized": {
+        "description": "Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass. For local second-pass subpasses (non-GPU-ensemble model) the same engine is reused for the second pass.",
         "optional": true
     },
-    "PyPGx.EfficientDV.model_serialized": {
-        "description": "Prebuilt TensorRT first-pass engine matching the model, GPU and TensorRT version. Takes precedence over model_onnx for the first pass; GPU ensemble second-pass inference still requires model_onnx.",
+    "PyPGx.EfficientDV.model_serialized_second_pass": {
+        "description": "Prebuilt TensorRT second-pass engine of a GPU ensemble model, built for k = ensemble_size on the same GPU/TensorRT version as model_serialized. Requires ensemble_size >= 2.",
         "optional": true
     },
     "PyPGx.EfficientDV.no_address_override": {
@@ -236,7 +248,7 @@
         "optional": true
     },
     "PyPGx.EfficientDV.sex_chromosomes": {
-        "description": "Sex chromosome names to exclude from autosomal ploidy baseline. Defaults support chr-prefixed and non-prefixed human references.",
+        "description": "Sex chromosome names to exclude from autosomal ploidy baseline and to convert to haploid outside the PARs for XY samples. Defaults support chr-prefixed and non-prefixed human references.",
         "optional": true
     },
     "PyPGx.EfficientDV.show_bg_fields": {
@@ -248,7 +260,7 @@
         "optional": true
     },
     "PyPGx.EfficientDV.strong_call_threshold": {
-        "description": "call_variants second-pass threshold. When ensemble_size >= 2, inputs with scores below this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
+        "description": "call_variants second-pass threshold, used only when ensemble_size >= 2, where it must satisfy 0 < threshold <= 1. Inputs whose maximal probability is <= this threshold are re-evaluated; higher-scoring inputs keep their first-pass result.",
         "optional": true
     },
     "PyPGx.EfficientDV.trim_soft_clips": {

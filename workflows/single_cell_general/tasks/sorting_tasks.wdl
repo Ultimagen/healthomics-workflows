@@ -98,7 +98,7 @@ task Demux {
             [[ -n "${tag_expression}" ]] && VIEW_CMD+=(-e "${tag_expression}")
             VIEW_CMD+=(-)
         else
-            # pass‑through
+            # pass-through
             VIEW_CMD=(cat)
         fi
 

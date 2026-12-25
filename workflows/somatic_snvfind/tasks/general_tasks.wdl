@@ -42,13 +42,13 @@ task ExtractCoverageOverCramByLoci {
         #     preemptibles: Number of preemption retries.
         #     no_address: Run without a public IP address (GCP).
         #     fast_mode: Run mosdepth with --fast-mode (no CIGAR deletions, no mate-overlap correction).
-        #     per_base_bedgraph: Also write the per-base depth as a bedGraph without the zero-depth intervals.
+        #     keep_per_base: Output mosdepth's per-base depth (per_base_depth); needs no_per_base false.
         #     monitoring_script: Path to a script to monitor task execution.
 
         # Outputs:
         #     coverage_bed: A bed file containing coverage metrics for the specified loci.
         #     coverage_bed_index: Index of the coverage bed file.
-        #     per_base_bedgraph: Per-base depth bedGraph without zero-depth intervals (only with per_base_bedgraph).
+        #     per_base_depth: mosdepth's per-base depth (only with keep_per_base).
         input {
             File? merged_loci_bed
             Int? window_size
@@ -65,7 +65,7 @@ task ExtractCoverageOverCramByLoci {
             Int preemptibles
             Boolean no_address = false
             Boolean fast_mode = true
-            Boolean per_base_bedgraph = false
+            Boolean keep_per_base = false
             File monitoring_script
         }
 
@@ -105,8 +105,8 @@ task ExtractCoverageOverCramByLoci {
                 type: "Boolean",
                 category: "param_optional"
             }
-            per_base_bedgraph: {
-                help: "Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false",
+            keep_per_base: {
+                help: "Output mosdepth's per-base depth (per_base_depth, e.g. for cn.mops); needs no_per_base false. Default false: the per-base file is deleted",
                 type: "Boolean",
                 category: "param_optional"
             }
@@ -115,8 +115,7 @@ task ExtractCoverageOverCramByLoci {
         Int merged_loci_bed_size = ceil(size(merged_loci_bed, "GB"))
         Int reference_size = ceil(size(references.ref_fasta, "GB"))
         Int input_cram_bam_size = ceil(size(input_cram_bam, "GB"))
-        # Bed, reference and CRAM sizes plus overhead; the per-base bedGraph (and mosdepth's per-base output) up to the CRAM size
-        Int disk_size = ceil((2*merged_loci_bed_size) + reference_size + (if per_base_bedgraph then 2 else 1) * input_cram_bam_size) + 30
+        Int disk_size = ceil((2*merged_loci_bed_size) + reference_size + input_cram_bam_size) + 30  # Bed and reference sizes, plus 30GB overhead
         String no_per_base_arg = if no_per_base then "--no-per-base" else ""
         String fast_mode_arg = if fast_mode then "--fast-mode" else ""
 
@@ -140,9 +139,7 @@ task ExtractCoverageOverCramByLoci {
             mosdepth -t ~{threads} --by $by -f ~{references.ref_fasta} -Q ~{mapping_quality_threshold} ~{no_per_base_arg} ~{fast_mode_arg} \
             ~{base_file_name} ~{input_cram_bam}
 
-            if ~{per_base_bedgraph}; then
-                # per-base depth without the zero-depth intervals (the form of the cn.mops cohort bedGraphs)
-                zcat ~{base_file_name}.per-base.bed.gz | awk '$4 > 0' | bgzip -@ ~{if threads > 0 then threads else 1} > ~{base_file_name}.bedGraph.gz
+            if ! ~{keep_per_base}; then
                 rm -f ~{base_file_name}.per-base.bed.gz ~{base_file_name}.per-base.bed.gz.csi
             fi
 
@@ -153,7 +150,7 @@ task ExtractCoverageOverCramByLoci {
             File coverage_bed = "~{base_file_name}.regions.bed.gz"
             File coverage_bed_index = "~{base_file_name}.regions.bed.gz.csi"
             File mosdepth_summary = "~{base_file_name}.mosdepth.summary.txt"
-            File? per_base_bedgraph_file = "~{base_file_name}.bedGraph.gz"
+            File? per_base_depth = "~{base_file_name}.per-base.bed.gz"
         }
 
         runtime {
@@ -1310,7 +1307,7 @@ task VcfToIntervalListAndBed {
     }
 }
 
-# creates a bed file from a VCF file and expands if needed
+
 task BedToIntervalList {
     input {
         File monitoring_script
@@ -1434,7 +1431,8 @@ task ConcatFiles{
     }
 }
 
-# Calculate median coverage across genomic regions using samtools bedcov.
+# Calculate median per-bp depth across genomic regions using samtools bedcov
+# (region coverage divided by region length; result rounded to an integer).
 # Given multiple cram files, sum up their coverages.
 # Handles both AWS and non-AWS cloud providers with different optimization strategies. 
 task CalculateCoverage {
@@ -1465,13 +1463,16 @@ task CalculateCoverage {
     bash ~{monitoring_script} | tee monitoring.log >&2 &
 
     # Function to calculate median from coverage values
-    # Sums coverage across all CRAM files (columns 4+) then calculates median
+    # Sums coverage across all CRAM files (columns 4+), divides by region length
+    # (per-bp depth; no-op for 1bp regions), then calculates median
     calculate_median() {
       awk '{
+        len = $3 - $2;
+        if(len <= 0) next;
         # Sum coverage from all files (columns 4 onwards)
         total_cov = 0;
         for(i=4; i<=NF; i++) total_cov += $i;
-        if(total_cov > 0) print total_cov;
+        if(total_cov > 0) print total_cov / len;
       }' | sort -n | awk 'BEGIN{c=0} {a[c++]=$1} END{if(c==0) print 0; else if(c%2) print a[int(c/2)]; else print (a[int(c/2)-1]+a[int(c/2)])/2}'
     }
 
@@ -1482,6 +1483,7 @@ task CalculateCoverage {
       # Extract only the coverage estimation regions
       gatk --java-options "-Xms1G" PrintReads \
           -I ~{sep=' -I ' crams} \
+          --read-index ~{sep=' --read-index ' cram_indices} \
           -L coverage_regions.interval_list \
           -R ~{ref} \
           -O /dev/stdout | \

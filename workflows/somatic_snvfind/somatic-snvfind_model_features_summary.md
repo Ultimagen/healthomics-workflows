@@ -272,6 +272,7 @@ Variants with score below the threshold are FILTERED (likely artifact or germlin
 
 *Generated: 2026-03-02*
 *Updated: 2026-05-24 — added FreshFrozenv1.21 features and per-model markings*
+*Updated: 2026-12-21 — retrained on corrected TR features (BIOIN-3433); feature set unchanged*
 *Models:*
-- *FFPE: gs://concordanz/somatic_snvfind/sfm.xgb_model.FFPEV1.9.json*
-- *FreshFrozen: gs://concordanz/somatic_snvfind/somatic_snvfind.xgb_model.UGSB4v1.21_FreshFrozen.json*
+- *FFPE: gs://concordanz/somatic_snvfind/somatic_snvfind.xgb_model.FFPEV1.11.json*
+- *FreshFrozen: gs://concordanz/somatic_snvfind/somatic_snvfind.xgb_model.UGSB4v1.22_FreshFrozen.json*

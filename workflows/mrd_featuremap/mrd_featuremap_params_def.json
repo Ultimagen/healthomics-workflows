@@ -15,16 +15,16 @@
         "description": "Run mosdepth with --fast-mode: CIGAR deletions are counted as covered and mate overlaps twice; default true",
         "optional": true
     },
+    "MRDFeatureMap.ExtractCoverageOverVcfFiles.keep_per_base": {
+        "description": "Output mosdepth's per-base depth (per_base_depth, e.g. for cn.mops); needs no_per_base false. Default false: the per-base file is deleted",
+        "optional": true
+    },
     "MRDFeatureMap.ExtractCoverageOverVcfFiles.no_address": {
         "description": "Run without a public IP address (GCP), default false",
         "optional": true
     },
     "MRDFeatureMap.ExtractCoverageOverVcfFiles.no_per_base": {
         "description": "When true, pass --no-per-base to mosdepth. This skips per-base depth output while preserving regions and summary outputs.",
-        "optional": true
-    },
-    "MRDFeatureMap.ExtractCoverageOverVcfFiles.per_base_bedgraph": {
-        "description": "Also output the per-base depth as a bedGraph without the zero-depth intervals (e.g. for cn.mops); needs no_per_base false. Default false",
         "optional": true
     },
     "MRDFeatureMap.ExtractCoverageOverVcfFiles.threads": {

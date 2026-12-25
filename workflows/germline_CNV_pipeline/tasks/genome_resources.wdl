@@ -17,7 +17,7 @@ workflow GenomeResourcesWorkflow {
   output {
     Map[String, GenomeResources] resources = {
       "b37": {
-        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg19/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.b37.ReadsCount.rds",
+        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg19/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.b37.ReadsCount.parquet",
         "giab_low_mappability_bed": "s3://ultimagen-workflow-resources-us-east-1/hg19/giab-stratifications/mappability/GRCh37_lowmappabilityall.bed.gz",
         "giab_segmental_duplications_bed": "s3://ultimagen-workflow-resources-us-east-1/hg19/giab-stratifications/SegmentalDuplications/GRCh37_segdups.bed.gz",
         "par_regions": "s3://ultimagen-workflow-resources-us-east-1/hg19/v0/par_regions.b37.bed",
@@ -26,7 +26,7 @@ workflow GenomeResourcesWorkflow {
         "ref_fasta_index": "s3://ultimagen-workflow-resources-us-east-1/hg19/v0/Homo_sapiens_assembly19.fasta.fai"
 },
       "hg38": {
-        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.hg38.ReadsCount.rds",
+        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.hg38.ReadsCount.parquet",
         "giab_low_mappability_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/giab-stratificatons/mappability/GRCh38_lowmappabilityall.bed.gz",
         "giab_segmental_duplications_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/giab-stratificatons/SegmentalDuplications/GRCh38_segdups.bed.gz",
         "par_regions": "s3://ultimagen-workflow-resources-us-east-1/hg38/v0/par_regions.hg38.bed",
@@ -35,7 +35,7 @@ workflow GenomeResourcesWorkflow {
         "ref_fasta_index": "s3://ultimagen-workflow-resources-us-east-1/hg38/v0/Homo_sapiens_assembly38.fasta.fai"
 },
       "hg38_nist_v3_with_decoy": {
-        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.GIABv3_hs38d1.ReadsCount.rds",
+        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.GIABv3_hs38d1.ReadsCount.parquet",
         "giab_low_mappability_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/giab-stratificatons/mappability/GRCh38_lowmappabilityall.bed.gz",
         "giab_segmental_duplications_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/giab-stratificatons/SegmentalDuplications/GRCh38_segdups.bed.gz",
         "par_regions": "s3://ultimagen-workflow-resources-us-east-1/hg38/v0/par_regions.hg38.bed",
@@ -44,7 +44,7 @@ workflow GenomeResourcesWorkflow {
         "ref_fasta_index": "s3://ultimagen-workflow-resources-us-east-1/hg38/v3_hs38d1/GRCh38_GIABv3_hs38d1.fasta.fai"
 },
       "hg38_no_alt": {
-        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.hg38_no_alt.ReadsCount.rds",
+        "cnv_normalization_cohort": "s3://ultimagen-workflow-resources-us-east-1/hg38/hg38_no_alt/germline_CNV_cohort/pe_v1.0/solaris_max_pe_66samples_cohort_v1.0.hg38_no_alt.ReadsCount.parquet",
         "giab_low_mappability_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/giab-stratificatons/mappability/GRCh38_lowmappabilityall.bed.gz",
         "giab_segmental_duplications_bed": "s3://ultimagen-workflow-resources-us-east-1/hg38/giab-stratificatons/SegmentalDuplications/GRCh38_segdups.bed.gz",
         "par_regions": "s3://ultimagen-workflow-resources-us-east-1/hg38/v0/par_regions.hg38.bed",
