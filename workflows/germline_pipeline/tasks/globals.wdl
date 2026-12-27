@@ -36,7 +36,7 @@ workflow Globals {
         "bcftools_docker": "staphb/bcftools:1.19",
         "monitoring_script": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh",
         "ua_docker": "ultimagenomics/alignment:4.1.8",
-        "rematching_docker": "ultimagenomics/rematcher:1.2.1",
+        "rematching_docker": "ultimagenomics/rematcher:1.2.2",
         "gridss_docker": "ultimagenomics/gridss:1.1.2",
         "gripss_docker": "ultimagenomics/gripss:2.4.2",
         "segdup_docker": "ultimagenomics/parascopy:1.4.0_afc280c",

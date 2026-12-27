@@ -23,7 +23,7 @@ workflow Globals {
         "ug_sv_assembly_docker": "ultimagenomics/svassembly:1.1.0",
         "monitoring_script": "s3://ultimagen-workflow-resources-us-east-1/monitor_1.2.sh",
         "ua_docker": "ultimagenomics/alignment:4.1.8",
-        "rematching_docker": "ultimagenomics/rematcher:1.2.1",
+        "rematching_docker": "ultimagenomics/rematcher:1.2.2",
         "gridss_docker": "ultimagenomics/gridss:1.1.2",
         "gripss_docker": "ultimagenomics/gripss:2.4.2",
         "ugbio_core_docker": "ultimagenomics/ugbio_core:1.37.0",

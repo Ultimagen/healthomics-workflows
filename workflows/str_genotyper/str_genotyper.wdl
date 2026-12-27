@@ -32,7 +32,7 @@ import "tasks/ploidy_tasks.wdl" as PloidyTasks
 
 workflow STRGenotyper {
     input {
-        String pipeline_version = "1.39.0" # !UnusedDeclaration
+        String pipeline_version = "1.39.1" # !UnusedDeclaration
         # Required inputs
         String base_file_name
         File cram_file

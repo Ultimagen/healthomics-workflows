@@ -268,7 +268,7 @@ Here we assign the reads to the best supported haplotype.
 
 Docker: 
 
-    ultimagenomics/rematcher:1.2.1
+    ultimagenomics/rematcher:1.2.2
 
 ```
     sv_rematch -b interval.bed \
